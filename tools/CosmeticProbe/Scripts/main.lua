@@ -90,7 +90,8 @@ local function addColour(collection, tag, slotMap)
     local entry = slotMap:Find(FName(id)):get()
     entry.EntryId = FName(id)
     entry.EntryAsset = kismet:Conv_ObjectToSoftObjectReference(copy)
-    added[#added+1] = {tag=tag, gender=source.gender, id=id, source=source.name}
+    added[#added+1] = {tag=tag, gender=source.gender, id=id, source=source.name, last=tag:match("[^.]+$"),
+        path=copy:GetFullName():match("%s(.+)$")}
 
     local after, newCount = listedNames(collection, tag, source.gender)
     out("  names %d -> %d | game lists the new one: %s", count, newCount, tostring(after[id] == true))
@@ -109,9 +110,94 @@ local function check(reason)
     end
 end
 
+-- The creation screen looks assets up in the asset manager's list, not in the collection.
+local function officialAssets()
+    local library = assert(live(StaticFindObject("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary")))
+    local result, names, count = {}, {}, 0
+    library:GetPrimaryAssetObjectList({Name=FName("CustomizationAsset")}, result)
+    for _, entry in ipairs(result) do
+        local asset = type(entry) == "userdata" and entry.get and entry:get() or entry
+        if live(asset) then names[asset:GetFName():ToString()] = true; count = count + 1 end
+    end
+    return names, count
+end
+
+-- Which characters wear a magenta colour right now.
+local function wearers()
+    for _, component in ipairs(FindAllOf("OL_CharacterCustomizationComponent") or {}) do
+        if live(component) then
+            component.FinalCustomizationDescriptor.CustomizationSlots:ForEach(function(_, value)
+                local slot = value:get()
+                local parameters = slot.SlotParameters:ToString()
+                if parameters:find("CosmeticProbe", 1, true) then
+                    out("WORN %s in %s by %s", parameters, slot.SlotTag.TagName:ToString(), component:GetFullName())
+                end
+            end)
+        end
+    end
+end
+
 local function guarded(title, fn, ...)
     local ok, reason = pcall(fn, ...)
     if not ok then out("  FAILED %s: %s", title, tostring(reason)) end
+end
+
+-- Where each page keeps its colour buttons.
+local GROUPS = {Hat={page="PageHat", group="ColorPickerGroup"}, Hair={page="PageHair", group="HairColorPickerGroup"}}
+
+local function hasButton(panel, item)
+    return item.button and live(item.button) and panel:HasChild(item.button)
+end
+
+local function addButton(screen, item)
+    local where = GROUPS[item.last]
+    local page = live(screen[where.page])
+    local group = page and live(page[where.group])
+    local panel = group and live(group.ColorPickerGroupContent)
+    local buttons = group and live(group.ButtonGroup)
+    -- The game fills the page after creating it, and refills it when the gnome type changes.
+    if not panel or not buttons or panel:GetChildrenCount() < 2 or hasButton(panel, item) then return end
+
+    local sibling = panel:GetChildAt(panel:GetChildrenCount() - 1)
+    local factory = assert(live(StaticFindObject("/Script/UMG.Default__WidgetBlueprintLibrary")), "no widget library")
+    local player = assert(live(screen:GetOwningPlayer()), "the screen has no player")
+    out("%s: adding a button after %d others", item.last, panel:GetChildrenCount())
+    local button = assert(live(factory:Create(player, group.ColorPickerClass, player)), "no button created")
+    local asset = live(StaticFindObject(item.path))
+    assert(asset, "the magenta asset is no longer in memory")
+    button:SetNamedAssetToPresent(FName(item.id), asset)
+    button.PickColor = MAGENTA
+    local slot = panel:AddChild(button)
+    buttons:AddWidget(button)
+    item.button = button
+    guarded("button colour", function() button.ColorVisualizer:SetColorAndOpacity(MAGENTA) end)
+    guarded("button spacing", function() slot:SetPadding(sibling.Slot.Padding) end)
+    out("%s: button added, %d in the panel, %d in the group", item.last, panel:GetChildrenCount(), buttons:GetButtonCount())
+end
+
+local function reportPick(screen, item)
+    if not item.button or not live(item.button) then return end
+    local picked = item.button:GetSelected()
+    if picked ~= item.picked then
+        item.picked = picked
+        out("%s: magenta button %s", item.last, picked and "SELECTED" or "not selected")
+        if picked then guarded("wearers", wearers) end
+    end
+end
+
+-- Runs only while a creation screen exists.
+local function watch(screen, ticks)
+    ExecuteInGameThreadWithDelay(500, function()
+        if not live(screen) then out("Creation screen closed"); return end
+        for _, item in ipairs(added) do
+            if not item.failed then
+                local ok, reason = pcall(addButton, screen, item)
+                if not ok then item.failed = true; out("  FAILED %s button: %s", item.last, tostring(reason)) end
+                pcall(reportPick, screen, item)
+            end
+        end
+        if ticks < 1200 then watch(screen, ticks + 1) end
+    end)
 end
 
 local function register(collection)
@@ -128,6 +214,19 @@ local function register(collection)
         end
     end
     guarded("check", check, "After adding")
+    guarded("official list", function()
+        local names, count = officialAssets()
+        out("Official cosmetic list: %d assets", count)
+        for _, item in ipairs(added) do out("  %s in it: %s", item.id, tostring(names[item.id] == true)) end
+    end)
+    guarded("screen notice", function()
+        NotifyOnNewObject("/Script/Angelscript.CharacterCustomizationScreenWidget_AS", function(screen)
+            out("Creation screen created")
+            for _, item in ipairs(added) do item.button, item.picked, item.failed = nil, nil, nil end
+            watch(screen, 1)
+        end)
+        out("Waiting for the creation screen")
+    end)
 end
 
 -- The colours must be in the list before the creation screen opens.
@@ -143,7 +242,7 @@ local function wait()
 end
 
 RegisterKeyBind(Key.F7, function()
-    ExecuteInGameThread(function() guarded("check", check, "F7 check") end)
+    ExecuteInGameThread(function() guarded("check", check, "F7 check"); guarded("wearers", wearers) end)
 end)
 out("--- %s started", os.date("%Y-%m-%d"))
 wait()
