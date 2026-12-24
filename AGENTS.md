@@ -13,10 +13,11 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | Gnome colors (`api.cosmetics`) | Verified in singleplayer, including after a restart | Other players seeing them |
 | Recipes for existing items (`api.recipes`) | Verified in singleplayer: made by hand, one and two ingredients | Other stations, three or more ingredients, `unlock = "ingredients"`, multiplayer |
 | Multiplayer mod checks (`api.multiplayer`) | Tested offline | Everything that needs two players: the notice, Stay and Leave |
-| New items | In progress: `tools/ItemProbe` is written but not yet run in the game | |
+| New materials (`api.items`) | Tested offline. The probe it is built on was crafted, dropped and reloaded in the game | This version in the game, a restart, multiplayer |
+| Custom icons, and new tools, clothes and food | Planned | |
 | New buildings, hat and clothing shapes | Planned | |
 
-The C++ wrappers for all three have only been compiled against stand-in headers. A real build needs the setup in [developer-quickstart.md](docs/developer-quickstart.md), including a GitHub account linked to Epic Games.
+The C++ wrappers for all four have only been compiled against stand-in headers. A real build needs the setup in [developer-quickstart.md](docs/developer-quickstart.md), including a GitHub account linked to Epic Games.
 
 ## Rules
 
@@ -51,8 +52,9 @@ For an unknown part of the game, write a small probe mod first, as in `tools/*Pr
 
 - UE4SS 4.0.0 with Lua 5.4.
 - `Developer/reference.json` describes game build 27233514. The Verified results above come from build 27576488. After a game update, follow [maintaining-the-kit.md](docs/maintaining-the-kit.md).
-- These are stored in saves or shared between PCs, so don't change them: the color name `ModColor_<Slot>_<mod>_<id>`, and how `recipes_session.lua` sorts recipes and hashes `mod/id` to choose a slot.
-- C++ mods call `TrollheimAddColorV1` and `TrollheimAddRecipeV1`. For an incompatible change, add a `V2` and keep `V1`.
+- These are stored in saves or shared between PCs, so don't change them: the color name `ModColor_<Slot>_<mod>_<id>`, how `recipes_session.lua` sorts recipes and hashes `mod/id` to choose a slot, and the names and order in `item_slots.lua`.
+- `Mods/TrollheimRuntime/item-slots.txt` in the game folder records which asset each custom item uses. Never delete or overwrite it when installing.
+- C++ mods call `TrollheimAddColorV1`, `TrollheimAddItemV1` and `TrollheimAddRecipeV1`. For an incompatible change, add a `V2` and keep `V1`.
 
 ## How the runtime is laid out
 
@@ -66,13 +68,14 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 - Pass a copied or edited asset to `VallhundAssetManager:AddLoadedAsset`, or it can be unloaded.
 - **Colors:** the gnome collection accepts new entries, and gnomes wear them correctly. The creation screen skips them, so the runtime adds its own buttons.
 - **Recipes:** crafting uses asset IDs, so each custom recipe rewrites one of the 31 disabled `DEPRECATED_Recipe_*` assets. Another 76 recipes are disabled without that prefix. Leave them alone, because an update could bring them back.
-- **Items:** backpacks are saved by the full path of each item's Blueprint class, so a class made at runtime would have nothing to load from. The probe rewrites an unused item instead. Check real saves before choosing one: `Item_Staff` only has a deprecated recipe, but gnomes in the world carry it.
+- **Items:** backpacks are saved by the full path of each item's Blueprint class, so a class made at runtime would have nothing to load from. The runtime rewrites unused items instead. Unused means switched off with a display name starting with "DEPRECATED". Recipes alone don't show it: `Item_Staff` only has a deprecated recipe, but gnomes in the world carry it.
+- `items_session.lua` has no timer of its own. `recipes_session.lua` calls it first, because recipes can use custom items.
 - To write an array of structs, copy an array of the right length from another asset, then change its entries in place. Building one from a Lua table is untested here.
 - UE4SS can return an array as a Lua table or as an array object. Handle both.
 - `FindAllOf` took about 23 ms. Don't call it from a timer.
 
 ## Next
 
-1. Run `tools/ItemProbe`: it turns the unused `Item_Yarn` into a "Camp Bundle" with its own weight and stack size. Check that it can be crafted and survives a save, a reload and a restart. If it works, build `api.items` on it.
+1. Test `Developer/examples/CampItems` in the game: pack and unpack leaves, then check the bundle after a restart.
 2. Run a two-player test of mod checks, colors and recipes.
 3. Build the C++ wrappers against the real UE4SS source.

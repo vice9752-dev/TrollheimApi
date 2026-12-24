@@ -1,0 +1,251 @@
+-- Run in Lua 5.4 from the kit root. Fixtures model item classes, their defaults and copied parts.
+local shared = "Binaries/Win64/ue4ss/Mods/shared/"
+package.path = shared .. "?.lua;" .. shared .. "?/?.lua;" .. package.path
+package.loaded.UEHelpers = {}
+local values = {}
+ModRef = {GetSharedVariable=function(_, k) return values[k] end,
+    SetSharedVariable=function(_, k, v) assert(type(v) == "string"); values[k] = v end}
+function FName(text) return {ToString=function() return text end} end
+FText = FName
+function IsInGameThread() return true end
+local printed, realPrint = {}, print
+function print(s) printed[#printed+1] = s end
+local function logged(text) return table.concat(printed):find(text, 1, true) ~= nil end
+
+local paths, next_ = {}, 0
+local function object(path, name, fields)
+    next_ = next_ + 1
+    local value, address = fields or {}, next_
+    if path then paths[path] = value end
+    function value:GetAddress() return address end
+    function value:IsValid() return true end
+    function value:GetFName() return FName(name) end
+    function value:GetFullName() return "Class " .. tostring(path) end
+    return value
+end
+function StaticFindObject(path) return paths[path] end
+function LoadAsset() end
+local function array(list)
+    return setmetatable({list=list, ForEach=function(_, fn)
+        for i in ipairs(list) do
+            fn(i, {get=function() return list[i] end, set=function(_, v) list[i] = v end})
+        end
+    end}, {__len=function() return #list end})
+end
+-- Unreal copies arrays on assignment. Entries that are objects stay shared.
+local function record(data, value)
+    return setmetatable(value, {__index=data, __newindex=function(_, key, new)
+        assert(data[key] ~= nil and new ~= nil, key)
+        if type(new) == "table" and new.list then
+            local list = {}
+            for i, entry in ipairs(new.list) do
+                if entry.GetAddress then list[i] = entry
+                else list[i] = {}; for k, v in pairs(entry) do list[i][k] = v end end
+            end
+            new = array(list)
+        end
+        data[key] = new
+    end})
+end
+local kinds, material = {}, object(nil, "OL_InventoryItemDefinition")
+local function part(kind, fields)
+    kinds[kind] = kinds[kind] or object(nil, kind)
+    local value = object(nil, kind .. "_0", fields or {})
+    function value:GetClass() return kinds[kind] end
+    return value
+end
+function StaticConstructObject(class, _, name, _, _, _, _, template)
+    local value = object(nil, name:ToString(), {ItemWeight=template.ItemWeight, MaxStackSize=template.MaxStackSize})
+    function value:GetClass() return class end
+    return value
+end
+local function item(path, name, options)
+    options = options or {}
+    local list = {part("OL_InventoryFragment_WidgetAppearance"),
+        part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30})}
+    if options.extra then list[3] = part(options.extra) end
+    local defaults = record({DisplayName=FText(options.title or name), Description=FText("d"),
+        GameplayDescription=FText("g"), ItemTags=name, Fragments=array(list), bIsEnabled=not options.off}, object(nil, "Default__" .. name))
+    local class = object(path, name .. "_C")
+    function class:GetCDO() return defaults end
+    function class:GetSuperStruct() return options.parent or material end
+    return class
+end
+local function data(class)
+    for _, value in ipairs(class:GetCDO().Fragments.list) do if value.MaxStackSize then return value end end
+end
+
+-- An in-memory item-slots.txt
+local files, broken = {}, nil
+local realOpen = io.open
+io.open = function(path, mode)
+    if not path:find("item-slots", 1, true) then return realOpen(path, mode) end
+    if mode == "r" then
+        if broken == "read" then return nil, "denied", 13 end
+        if not files[path] then return nil, "missing", 2 end
+        return {read=function() return files[path] end, close=function() return true end}
+    end
+    if broken == "write" then return nil, "disk full", 28 end
+    return {write=function(file, ...) files[path] = table.concat({...}); return file end, close=function() return true end}
+end
+os.remove = function(path) files[path] = nil; return true end
+os.rename = function(from, to)
+    if not files[from] then return nil, "missing" end
+    files[to], files[from] = files[from], nil
+    return true
+end
+
+-- Declarations
+local items, recipes = require("TrollheimAPI.items"), require("TrollheimAPI.recipes")
+local function base(changes)
+    local value = {mod="Camp", id="Bundle", name="Camp Bundle", like="Item_Rope", weight=2, stack=5}
+    for k, v in pairs(changes or {}) do value[k] = v end
+    return value
+end
+local function fails(changes, why)
+    local ok, reason = pcall(items.add, base(changes))
+    assert(not ok and tostring(reason):find(why, 1, true), tostring(reason))
+end
+fails({mod="../x"}, "folder name"); fails({id="a b"}, "letters and digits"); fails({name=" "}, "expected a name")
+fails({name="<b>x"}, "expected a name"); fails({description="a\nb"}, "description"); fails({flavor=("x"):rep(241)}, "flavor")
+fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, "stack"); fails({icon="x"}, "unknown item field")
+assert(#items.list() == 0)
+local stale = items.add(base({name="Old"}))
+local removeBundle = items.add(base())
+stale()
+assert(#items.list() == 1 and items.list()[1].name == "Camp Bundle", "a stale removal took its replacement")
+local function recipe(id, output, inputs)
+    return {mod="Camp", id=id, output=output, inputs=inputs, like="Recipe_Bandage"}
+end
+for _, bad in ipairs({"Camp/a_b", "../x", "Camp/", "/x", "a/b/c"}) do
+    assert(not pcall(recipes.add, recipe("X", bad, {Item_Leaf=1})), bad)
+end
+recipes.add(recipe("Pack", "Camp/Bundle", {Item_Leaf=2}))
+recipes.add(recipe("Unpack", "Item_Leaf", {["Camp/Bundle"]=1}))
+
+-- The game
+local slots = require("TrollheimAPI.item_slots")
+assert(#slots.names == 28 and slots.path:find("TrollheimRuntime/item%-slots%.txt$"))
+local ghosts = {}
+local function loadSlots()
+    for _, name in ipairs(slots.names) do
+        ghosts[name] = item(slots.paths[name] .. "_C", name, {off=true, title="DEPRECATED " .. name})
+    end
+end
+loadSlots()
+local leaf, rope = item(nil, "Item_Leaf"), item(nil, "Item_Rope")
+local sword = item(nil, "Item_Sword", {extra="InventoryFragment_Abilities"})
+local food = item(nil, "Item_Food", {parent=object(nil, "ConsumableItemDefinition")})
+local all = {}
+local function gameRecipe(name, enabled, input, output)
+    all[#all+1] = record({Enabled=enabled, InputItems=array({{ItemId=input, Amount=1}}), OutPutItem=output, OutputAmount=1,
+        SourceTags="Hand", CraftingCue="cue", HasCraftTime=true, CraftingTime=1, DiscoveryCondition=1,
+        SpecialItems=array({}), OtionalAdditionalOutputItems=array({})}, object("/R." .. name, name))
+end
+gameRecipe("Recipe_Bandage", true, leaf, rope); gameRecipe("Recipe_Sword", true, leaf, sword)
+gameRecipe("Recipe_Food", true, leaf, food); gameRecipe("Recipe_Brick", false, leaf, ghosts.Item_Brick)
+for i = 1, 4 do gameRecipe("DEPRECATED_Recipe_" .. i, false, leaf, ghosts.Item_Wood) end
+local library = object("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary", "Library")
+function library:GetPrimaryAssetObjectList(_, result) for i, value in ipairs(all) do result[i] = value end end
+local kismet = object("/Script/Engine.Default__KismetSystemLibrary", "Kismet")
+function kismet:Conv_ObjectToSoftObjectReference(value)
+    return {GetWeakPtr=function() return {Get=function() return value end} end}
+end
+local kept = {}
+local manager = object(nil, "Manager")
+function manager:AddLoadedAsset(value) kept[value] = true end
+function FindFirstOf() return manager end
+local loops = {}
+package.loaded["TrollheimAPI.diagnostics"] = {count=function() end, timers=function()
+    return function(_, fn) local id = {}; loops[id] = fn; return id end, function(id) loops[id] = nil end
+end}
+local function tick() for _ = 1, 3 do for _, fn in pairs(loops) do fn() end end end
+local api = {items=items, recipes=recipes, assets=require("TrollheimAPI.core").api.assets}
+local session = require("TrollheimAPI.recipes_session")
+local stop = session(api)
+local function find(title)
+    local found
+    for name, class in pairs(ghosts) do
+        if class:GetCDO().DisplayName:ToString() == title and class:GetCDO().bIsEnabled then
+            assert(not found, "two items named " .. title); found = name
+        end
+    end
+    return found
+end
+local function makes(class)
+    for _, value in ipairs(all) do
+        if value.Enabled and value:GetFName():ToString():find("^DEPRECATED") and value.OutPutItem == class then return value end
+    end
+end
+
+-- Placing an item, and recipes in both directions
+tick()
+local slot = assert(find("Camp Bundle"), table.concat(printed))
+local bundle = ghosts[slot]
+assert(data(bundle).ItemWeight == 2 and data(bundle).MaxStackSize == 5 and kept[bundle] and bundle:GetCDO().ItemTags == "Item_Rope")
+assert(bundle:GetCDO().Description:ToString() == "" and data(rope).ItemWeight == 3 and data(rope).MaxStackSize == 30, "changed the copied item")
+assert(makes(bundle) and makes(leaf).InputItems.list[1].ItemId == bundle)
+assert(files[slots.path] == "camp/bundle " .. slot .. "\n" and logged("2 ready, with 1 custom items"))
+
+-- An item keeps its slot when other mods come and go, even one that would have taken it.
+local rival
+for i = 1, 5000 do
+    if slots.order("a/r" .. i)[1] == slot then rival = "r" .. i; break end
+end
+local removeRival = items.add({mod="A", id=rival, name="Rival", like="Item_Rope"})
+tick()
+assert(find("Camp Bundle") == slot and find("Rival") ~= slot and data(ghosts[find("Rival")]).MaxStackSize == 30)
+removeBundle(); tick()
+assert(not find("Camp Bundle") and logged("no mod added the item Camp/Bundle"), "a removed item stayed")
+items.add({mod="A", id="Third", name="Third", like="Item_Rope"}); tick()
+assert(find("Third") ~= slot, "gave away the slot of a removed mod")
+removeBundle = items.add(base()); tick()
+assert(find("Camp Bundle") == slot, "a reinstalled mod lost its slot")
+
+-- A restart reads the file. A script reload recognizes the rewritten items.
+stop(); stop = session(api); tick()
+assert(find("Camp Bundle") == slot)
+local third = find("Third")
+stop(); values["TrollheimAPI/1/items/claimed"] = ""; values["TrollheimAPI/1/recipes/claimed"] = ""
+loadSlots()
+for i = 5, 8 do all[i].Enabled = false end
+stop = session(api); tick()
+assert(find("Camp Bundle") == slot and find("Third") == third, "a restart moved an item")
+
+-- Only plain materials can be copied, and slots are not game items.
+local function rejected(changes, why)
+    changes.id = "Bad"; changes.name = "Bad"
+    local remove = items.add(base(changes)); tick()
+    assert(logged(why) and not find("Bad") and find("Camp Bundle") == slot, why)
+    remove()
+end
+rejected({like="Item_Sword"}, "Item_Sword is not a plain material")
+rejected({like="Item_Food"}, "Item_Food is not a plain material")
+rejected({like="Item_Brick"}, "no game recipe uses the item Item_Brick")
+
+-- Without a trustworthy file nothing is placed, so saved items cannot turn into others.
+local good = files[slots.path]
+local function refused(why)
+    printed = {}
+    local remove = items.add(base({id="New", name="New"})); tick()
+    assert(logged(why) and not find("New") and not find("Camp Bundle"), why .. table.concat(printed))
+    remove()
+end
+files[slots.path] = "camp/bundle Item_Nothing\n"; refused("item-slots.txt is damaged")
+files[slots.path] = good
+broken = "read"; refused("denied")
+broken = "write"; refused("disk full")
+broken = nil
+assert(files[slots.path] == good)
+tick(); items.add(base()); tick()
+assert(find("Camp Bundle") == slot)
+
+-- A game update brings a slot back. The item moves instead of replacing the game's own.
+stop(); values["TrollheimAPI/1/items/claimed"] = ""
+loadSlots()
+ghosts[slot] = item(slots.paths[slot] .. "_C", slot, {title="Real Item"})
+stop = session(api); tick()
+assert(find("Camp Bundle") ~= slot and ghosts[slot]:GetCDO().DisplayName:ToString() == "Real Item")
+assert(logged("uses " .. slot .. " again"))
+stop()
+print, io.open = realPrint, realOpen

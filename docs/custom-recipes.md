@@ -1,8 +1,8 @@
 # Add crafting recipes
 
-Your mod can add recipes that make items already in the game. You choose the ingredients, the result and the amount, and name a game recipe whose crafting stations to use. The game's own recipes stay unchanged.
+Your mod can add recipes that make items already in the game or [items added by mods](custom-items.md). You choose the ingredients, the result and the amount, and name a game recipe whose crafting stations to use. The game's own recipes stay unchanged.
 
-New items and building recipes aren't supported yet.
+Building recipes aren't supported yet.
 
 ## Lua
 
@@ -27,7 +27,7 @@ end
 | --- | --- |
 | `mod` | Your installed mod folder name. |
 | `id` | Up to 32 letters and digits, starting with a letter. |
-| `output` | The item to make. |
+| `output` | The item to make. Write a custom item as `mod/id`. |
 | `amount` | How many to make, from 1 to 999. Defaults to 1. |
 | `inputs` | One to five items and their amounts, from 1 to 999. |
 | `like` | A game recipe. Yours appears at the same stations and takes as long to craft. |
@@ -35,7 +35,7 @@ end
 
 `add` returns a function that removes the recipe. `api.recipes.list()` lists the recipes added on this PC. Your recipes appear under **Ungrouped Recipes**.
 
-Items must be used by at least one of the game's recipes. To see every recipe and item name, copy `tools/RecipeProbe` to your `Mods` folder, start the game and open `recipe-probe.txt` in that folder. Remove the probe afterwards because it adds a test recipe of its own.
+Game items must be used by at least one of the game's recipes. To see every recipe and item name, copy `tools/RecipeProbe` to your `Mods` folder, start the game and open `recipe-probe.txt` in that folder. Remove the probe afterwards because it adds a test recipe of its own.
 
 If a recipe can't be added, `UE4SS.log` gives the reason. The [CampRecipes example](../Developer/examples/CampRecipes/Scripts/main.lua) adds two recipes.
 

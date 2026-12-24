@@ -2,6 +2,7 @@
 -- custom recipe takes over a game recipe that the developers marked as deprecated and disabled.
 local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
+local placeItems = require("TrollheimAPI.items_session")
 local live = core.live
 local unlocks = {start=0, ingredients=1}
 
@@ -67,8 +68,11 @@ local function assign(list, pool)
     return result
 end
 
-local function resolve(game, recipe)
-    local function item(name) return assert(game.items[name], "no game recipe uses the item " .. name) end
+local function resolve(game, custom, recipe)
+    local function item(name)
+        if name:find("/", 1, true) then return assert(custom[name:lower()], "no mod added the item " .. name) end
+        return assert(game.items[name], "no game recipe uses the item " .. name)
+    end
     local plan = {output=item(recipe.output), inputs={}}
     plan.like = assert(game.recipes[recipe.like], "the game has no recipe " .. recipe.like)
     assert(itemName(plan.like.OutPutItem):find("^Item_"), recipe.like .. " makes a building, not an item")
@@ -101,9 +105,9 @@ local function write(slot, recipe, plan)
     slot.OutputAmount = recipe.amount
     slot.InputItems:ForEach(function(index, value)
         local entry, input = value:get(), plan.inputs[index]
-        assert(itemName(entry.ItemId) == input.name and entry.Amount == input.amount, "an ingredient was not saved")
+        assert(entry.ItemId:GetAddress() == input.class:GetAddress() and entry.Amount == input.amount, "an ingredient was not saved")
     end)
-    assert(itemName(slot.OutPutItem) == recipe.output, "the output was not saved")
+    assert(slot.OutPutItem:GetAddress() == plan.output:GetAddress(), "the output was not saved")
 end
 
 return function(api)
@@ -113,13 +117,19 @@ return function(api)
     local reported = {}
 
     local function report(name, reason)
-        if reported[name] ~= reason then reported[name] = reason; log(name .. ": " .. tostring(reason)) end
+        if reported[name] == reason then return end
+        reported[name] = reason
+        if reason then log(name .. ": " .. tostring(reason)) end
     end
 
     local function refresh(list, current)
         local claimed = recipes._claimed()
         local game = read(list, claimed)
         local manager = assert(live(FindFirstOf("VallhundAssetManager")), "the asset manager is unavailable")
+        -- Recipes for existing items still work if custom items cannot be placed.
+        local ok, custom = pcall(placeItems, api, game, manager, function(key, reason) report("item " .. key, reason) end)
+        report("items", not ok and custom or nil)
+        custom = ok and custom or {}
         local entries, ready = assign(recipes.list(), game.pool), 0
         for name in pairs(claimed) do
             if game.recipes[name] then game.recipes[name].Enabled = false end
@@ -127,7 +137,7 @@ return function(api)
         for _, entry in ipairs(entries) do
             local ok, reason = pcall(function()
                 local slot = assert(entry.slot and game.recipes[entry.slot], "the game has no unused recipe left")
-                local plan = resolve(game, entry.recipe)
+                local plan = resolve(game, custom, entry.recipe)
                 plan.common, plan.plain = game.common.SpecialItems, game.plain.OtionalAdditionalOutputItems
                 claimed[entry.slot] = true
                 recipes._claim(claimed)
@@ -136,17 +146,20 @@ return function(api)
                 manager:AddLoadedAsset(slot, "TrollheimAPI")
                 slot.Enabled = true
             end)
-            if ok then ready = ready + 1; reported[entry.key] = nil
+            if ok then ready = ready + 1; report(entry.key, nil)
             else report(entry.key, reason) end
         end
         revision, sample = current, core.weakObject(list[1])
         samplePath = list[1]:GetFullName():match("%s(.+)$")
-        log(ready .. " ready")
+        local count = 0
+        for _ in pairs(custom) do count = count + 1 end
+        log(ready .. " ready, with " .. count .. " custom items")
     end
 
     local timer = schedule(1000, function()
-        local current = recipes._revision()
-        if stopped or not current then return end
+        local recipeSerial, itemSerial = recipes._revision(), api.items._revision()
+        if stopped or not (recipeSerial or itemSerial) then return end
+        local current = (recipeSerial or "") .. "/" .. (itemSerial or "")
         if current == revision then
             local object = live(StaticFindObject(samplePath))
             if object and (not sample or core.weakMatches(sample, object)) then return end

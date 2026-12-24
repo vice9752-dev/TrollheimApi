@@ -103,7 +103,8 @@ function manager:AddLoadedAsset(value) kept[value] = true end
 function FindFirstOf(name) return name == "VallhundAssetManager" and manager or nil end
 local function tick(count) for _ = 1, count or 1 do for _, fn in pairs(loops) do fn() end end end
 local session = require("TrollheimAPI.recipes_session")
-local stop = session({recipes=recipes})
+local api = {recipes=recipes, items=require("TrollheimAPI.items")}
+local stop = session(api)
 tick(3)
 assert(writes == 0, "worked before the game loaded its recipes")
 
@@ -112,10 +113,10 @@ local function loadGame()
         recipe("Recipe_Bandage", {inputs={{"Item_Leaf", 3}}, output="Item_Bandage", station="Hand", time=4}),
         recipe("Recipe_Cloak", {inputs={{"Item_Moss", 24}, {"Item_String", 4}}, output="Item_Cloak", station="Loom",
             special={{x=1}}, extra={{x=1}}}),
-        recipe("Recipe_Wall", {inputs={{"Item_Wood", 1}}, output="Tile_Wall", station="Tile"}),
-        recipe("Recipe_Unused", {inputs={{"Item_Wood", 1}}, output="Item_Old", station="Hand", enabled=false}),
-        recipe("DEPRECATED_Recipe_Live", {inputs={{"Item_Wood", 1}}, output="Item_Old", station="Hand"}),
-        recipe("DEPRECATED_Recipe_B", {inputs={{"Item_Wood", 9}, {"Item_Ghost", 1}}, output="Item_Ghost", station="none",
+        recipe("Recipe_Wall", {inputs={{"Item_Twig", 1}}, output="Tile_Wall", station="Tile"}),
+        recipe("Recipe_Unused", {inputs={{"Item_Twig", 1}}, output="Item_Old", station="Hand", enabled=false}),
+        recipe("DEPRECATED_Recipe_Live", {inputs={{"Item_Twig", 1}}, output="Item_Old", station="Hand"}),
+        recipe("DEPRECATED_Recipe_B", {inputs={{"Item_Twig", 9}, {"Item_Ghost", 1}}, output="Item_Ghost", station="none",
             enabled=false, extra={{x=1}}, special={{x=1}}}),
         recipe("Deprecated_Recipe_A", {inputs={}, output="Item_Ghost", station="none", enabled=false})
     }
@@ -145,12 +146,12 @@ assert(writes == before, "wrote again without a change")
 
 -- Two inputs, a second slot, and the same slots whatever order the mods start in.
 local removeRope = recipes.add(base({id="Rope", output="Item_Bandage", amount=2, unlock="ingredients",
-    inputs={Item_Wood=1, Item_Leaf=5}}))
+    inputs={Item_Twig=1, Item_Leaf=5}}))
 tick(2)
 local rope = custom().Item_Bandage_C
 assert(rope.OutputAmount == 2 and rope.DiscoveryCondition == 1 and #rope.InputItems == 2)
 assert(rope.InputItems.list[1].ItemId == class("Item_Leaf") and rope.InputItems.list[1].Amount == 5
-    and rope.InputItems.list[2].ItemId == class("Item_Wood"), "inputs are not in a fixed order")
+    and rope.InputItems.list[2].ItemId == class("Item_Twig"), "inputs are not in a fixed order")
 local placed = {custom().Item_Cloak_C:GetFullName(), rope:GetFullName()}
 removeCloak(); tick(2)
 assert(not custom().Item_Cloak_C and custom().Item_Bandage_C, "a removed recipe stayed")
@@ -161,7 +162,7 @@ assert(custom().Item_Cloak_C:GetFullName() == placed[1] and custom().Item_Bandag
 -- A script reload finds the rewritten recipes again.
 stop(); stop()
 assert(next(loops) == nil)
-stop = session({recipes=recipes}); tick(2)
+stop = session(api); tick(2)
 assert(custom().Item_Cloak_C:GetFullName() == placed[1] and custom().Item_Bandage_C:GetFullName() == placed[2])
 
 -- Recipes that cannot work are reported and stay off. The others keep working.
@@ -178,7 +179,7 @@ end
 rejected({output="Item_Ghost"}, "no game recipe uses the item Item_Ghost")
 rejected({like="Recipe_None"}, "the game has no recipe Recipe_None")
 rejected({like="Recipe_Wall"}, "makes a building")
-rejected({inputs={Item_Leaf=1, Item_Moss=1, Item_Wood=1}}, "no game recipe has 3 inputs")
+rejected({inputs={Item_Leaf=1, Item_Moss=1, Item_Twig=1}}, "no game recipe has 3 inputs")
 
 -- Freshly loaded game recipes are rewritten again.
 for _, value in ipairs(all) do slots[value:GetAddress()] = nil end

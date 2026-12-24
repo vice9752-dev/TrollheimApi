@@ -14,19 +14,25 @@ Recipe::Recipe(const Definition& value) {
     const auto named = [&](const std::string& text, const std::string& prefix) {
         return text.size() > prefix.size() && text.compare(0, prefix.size(), prefix) == 0 && valid(text, 96, "_");
     };
+    // Custom items are written as "mod/id".
+    const auto item = [&](const std::string& text) {
+        const auto slash = text.find('/');
+        if (slash == std::string::npos) return named(text, "Item_");
+        return valid(text.substr(0, slash), 64, "_-") && valid(text.substr(slash + 1), 32, "");
+    };
     const auto counted = [](int amount) { return amount >= 1 && amount <= 999; };
     if (!valid(value.mod_id, 64, "_-")) throw std::invalid_argument("Expected installed mod folder ID");
     if (!valid(value.id, 32, "")) throw std::invalid_argument("Expected a recipe ID of up to 32 letters and digits");
-    if (!named(value.output, "Item_")) throw std::invalid_argument("Expected an output like Item_MossCloak");
+    if (!item(value.output)) throw std::invalid_argument("Expected an output like Item_MossCloak");
     if (!counted(value.amount)) throw std::invalid_argument("Expected an amount from 1 to 999");
     if (!named(value.like, "Recipe_")) throw std::invalid_argument("Expected a game recipe such as Recipe_ImprovisedBandage");
     if (value.inputs.empty() || value.inputs.size() > 5) throw std::invalid_argument("Expected one to five inputs");
     std::set<std::string> seen;
     std::string inputs;
     for (const auto& input : value.inputs) {
-        if (!named(input.item, "Item_") || !counted(input.amount) || !seen.insert(input.item).second)
+        if (!item(input.item) || !counted(input.amount) || !seen.insert(input.item).second)
             throw std::invalid_argument("Expected different input items with amounts from 1 to 999");
-        inputs += input.item + "=" + std::to_string(input.amount) + ",";
+        inputs += "[\"" + input.item + "\"]=" + std::to_string(input.amount) + ",";
     }
     const char* unlock = nullptr;
     switch (value.unlock) {

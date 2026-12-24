@@ -25,17 +25,22 @@ end
 ---@class TrollheimRecipe
 ---@field mod string Installed mod folder name.
 ---@field id string Letters and digits. Never rename it.
----@field output string Game item to make, such as "Item_MossCloak".
+---@field output string Item to make, such as "Item_MossCloak" or a custom item as "mod/id".
 ---@field amount? integer Defaults to 1.
----@field inputs table<string, integer> One to five game items and their amounts.
+---@field inputs table<string, integer> One to five items and their amounts.
 ---@field like string Game recipe whose stations and craft time to use, such as "Recipe_ImprovisedBandage".
 ---@field unlock? 'start'|'ingredients' Defaults to 'start'.
 
 local fields = {mod=true, id=true, output=true, amount=true, inputs=true, like=true, unlock=true}
-local function item(value) return type(value) == "string" and #value <= 96 and value:match("^Item_[%w_]+$") ~= nil end
+local function item(value)
+    if type(value) ~= "string" or #value > 97 then return false end
+    local mod, id = value:match("^([^/]+)/(%a%w*)$")
+    if mod then return wire.validId(mod) and #id <= 32 end
+    return value:match("^Item_[%w_]+$") ~= nil
+end
 local function amount(value) return math.type(value) == "integer" and value >= 1 and value <= maxAmount end
 
--- Add a recipe for an item that is already in the game. Adding the same mod and ID again replaces it.
+-- Add a recipe for a game item or an item from api.items. Adding the same mod and ID again replaces it.
 ---@param recipe TrollheimRecipe
 ---@return fun() remove
 function recipes.add(recipe)
@@ -44,7 +49,7 @@ function recipes.add(recipe)
     assert(wire.validId(recipe.mod), "expected the installed mod folder name as mod")
     assert(type(recipe.id) == "string" and #recipe.id <= 32 and recipe.id:match("^%a%w*$"),
         "expected an id of up to 32 letters and digits, starting with a letter")
-    assert(item(recipe.output), "expected an output like Item_MossCloak")
+    assert(item(recipe.output), "expected an output like Item_MossCloak or MyMod/MyItem")
     assert(recipe.amount == nil or amount(recipe.amount), "expected an amount from 1 to " .. maxAmount)
     assert(type(recipe.like) == "string" and #recipe.like <= 96 and recipe.like:match("^Recipe_[%w_]+$"),
         "expected a game recipe such as Recipe_ImprovisedBandage as like")
