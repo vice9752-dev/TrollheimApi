@@ -163,6 +163,24 @@ do
     if ok then scope:defer(result)
     else print("[TrollheimRuntime] Multiplayer mod checks unavailable: " .. tostring(result) .. "\n") end
 end
+local function addColor(mod, id, slot, color)
+    if closed then return end
+    local ok, result = pcall(api.cosmetics.addColor, {mod=mod, id=id, slot=slot, color=color})
+    if ok then scope:defer(result)
+    else print("[TrollheimRuntime] " .. tostring(mod) .. ": " .. tostring(result) .. "\n") end
+end
+TrollheimAddColorV1 = addColor
+scope:defer(function()
+    if TrollheimAddColorV1 == addColor then TrollheimAddColorV1 = nil end
+end)
+local pendingColors = TrollheimNativeColors
+TrollheimNativeColors = nil
+for _, color in ipairs(pendingColors or {}) do addColor(table.unpack(color)) end
+do
+    local ok, result = pcall(require("TrollheimAPI.cosmetics_session"), api)
+    if ok then scope:defer(result)
+    else print("[TrollheimRuntime] Custom colors unavailable: " .. tostring(result) .. "\n") end
+end
 ModRef.OnUnload = function()
     if worldBridge.stop then worldBridge.stop() end
     scope:close()

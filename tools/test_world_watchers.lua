@@ -1,5 +1,6 @@
 -- Run from the kit root with Lua 5.4.
 package.loaded["TrollheimAPI.multiplayer_session"] = function() return function() end end
+package.loaded["TrollheimAPI.cosmetics_session"] = function() return function() end end
 local mods = "Binaries/Win64/ue4ss/Mods/"
 package.path = mods .. "shared/?.lua;" .. package.path
 local script = mods .. "TrollheimRuntime/Scripts/main.lua"
