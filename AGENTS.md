@@ -1,0 +1,77 @@
+# Agent guide
+
+A fork of [hiccup444/TrollheimGnomesAPI](https://github.com/hiccup444/TrollheimGnomesAPI), a modding API for Trollheim: Gnomes. This fork builds the two features planned upstream: custom content and multiplayer mod compatibility. Work happens on `multiplayer-compat`.
+
+This file holds the current state and what isn't obvious from the code. Update it in the same commit as the change that makes it out of date. Don't log sessions here. Check `git log` and `git status` first, since they may be newer than this file.
+
+## Status
+
+Use these levels, and never raise one without the evidence it names: **Planned**, **In progress**, **Implemented** (committed), **Tested** (offline tests seen passing), **Verified** (the owner confirmed it in the real game).
+
+| Feature | Lua | Not covered yet |
+| --- | --- | --- |
+| Gnome colors (`api.cosmetics`) | Verified in singleplayer, including after a restart | Other players seeing them |
+| Recipes for existing items (`api.recipes`) | Verified in singleplayer: made by hand, one and two ingredients | Other stations, three or more ingredients, `unlock = "ingredients"`, multiplayer |
+| Multiplayer mod checks (`api.multiplayer`) | Tested offline | Everything that needs two players: the notice, Stay and Leave |
+| New items | Planned, next | |
+| New buildings, hat and clothing shapes | Planned | |
+
+The C++ wrappers for all three have only been compiled against stand-in headers. A real build needs the setup in [developer-quickstart.md](docs/developer-quickstart.md), including a GitHub account linked to Epic Games.
+
+## Rules
+
+- Never say something works without a test. Say whether it was tested offline or in the game.
+- Commit and push finished work to this fork (`origin`). Ask the owner before opening a pull request to `upstream`, merging to `main` or publishing a release.
+- The fork is public. Commit with the GitHub no-reply address, and keep names, emails and personal paths out of files and commits.
+- Leave `AGENTS.md`, `CLAUDE.md` and their `.gitignore` lines out of any upstream pull request. Upstream ignores agent files on purpose.
+- Copy files into the game only while it's closed. Mods load at startup, so the owner has to restart the game.
+- Test in the world `World_195` or a new one, never in another save. Unlocked recipes and gnome colors are written to saves.
+- Don't edit or delete saves.
+
+## Workflow
+
+Run from the repo root with Python and `lupa` installed (`python -m pip install lupa`):
+
+```
+python tools/test_kit.py
+```
+
+It runs every `tools/test_*.lua` against a simulated game. Passing doesn't prove that the real game accepts a change.
+
+To install, copy the changed files from `Binaries/Win64/ue4ss/Mods` to the same place under the game's `TrollheimGnomes` folder, then compare the two copies. Examples in `Developer/examples` are whole mod folders. UE4SS starts a mod whose folder contains `enabled.txt`.
+
+Evidence from the game:
+
+- `Binaries/Win64/ue4ss/UE4SS.log` is replaced at each start. Look for `[TrollheimRuntime]` lines such as `Custom recipes: 2 ready`.
+- `Saved/SaveGames/<world>/AutoSave_*/*.json` are readable. An autosave can be older than what the player just did.
+
+For an unknown part of the game, write a small probe mod first, as in `tools/*Probe`. Write each line to a file at once so a crash keeps the log. Let the owner run it, then build the feature on what it proved. Probes change the running game, so disable them afterwards.
+
+## Compatibility
+
+- UE4SS 4.0.0 with Lua 5.4.
+- `Developer/reference.json` describes game build 27233514. The Verified results above come from build 27576488. After a game update, follow [maintaining-the-kit.md](docs/maintaining-the-kit.md).
+- These are stored in saves or shared between PCs, so don't change them: the color name `ModColor_<Slot>_<mod>_<id>`, and how `recipes_session.lua` sorts recipes and hashes `mod/id` to choose a slot.
+- C++ mods call `TrollheimAddColorV1` and `TrollheimAddRecipeV1`. For an incompatible change, add a `V2` and keep `V1`.
+
+## How the runtime is laid out
+
+Each mod has its own Lua state. Mods register through strings in UE4SS shared variables, and `TrollheimRuntime` does the game work for all of them. In `Binaries/Win64/ue4ss/Mods/shared/TrollheimAPI`, `<feature>.lua` is what mods call and `<feature>_session.lua` runs in the runtime. C++ wrappers are in `Developer/native`, and guides are in `docs`.
+
+A new `_session` module also needs a stub line in the tests that load the runtime. Search `tools` for `recipes_session`.
+
+## What we learned about the game
+
+- Lua can copy a data asset with `StaticConstructObject` and a template, but the copy isn't in the asset manager's list. Anything the game looks up by asset ID won't find it.
+- Pass a copied or edited asset to `VallhundAssetManager:AddLoadedAsset`, or it can be unloaded.
+- **Colors:** the gnome collection accepts new entries, and gnomes wear them correctly. The creation screen skips them, so the runtime adds its own buttons.
+- **Recipes:** crafting uses asset IDs, so each custom recipe rewrites one of the 31 disabled `DEPRECATED_Recipe_*` assets. Another 76 recipes are disabled without that prefix. Leave them alone, because an update could bring them back.
+- To write an array of structs, copy an array of the right length from another asset, then change its entries in place. Building one from a Lua table is untested here.
+- UE4SS can return an array as a Lua table or as an array object. Handle both.
+- `FindAllOf` took about 23 ms. Don't call it from a timer.
+
+## Next
+
+1. Probe new items: copy an existing item class, change its name and stats, and make it with a custom recipe. Items are Blueprint classes. It's unknown whether Lua can create one, and whether it survives saving and loading. If not, this needs C++ or the Unreal Editor.
+2. Run a two-player test of mod checks, colors and recipes.
+3. Build the C++ wrappers against the real UE4SS source.

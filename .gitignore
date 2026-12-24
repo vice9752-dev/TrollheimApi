@@ -26,6 +26,9 @@ CMakeCache.txt
 !/README.md
 !/docs/**/*.md
 [Aa][Gg][Ee][Nn][Tt][Ss].[Mm][Dd]
+# This fork keeps its agent guide. Leave these lines out of upstream pull requests.
+!/AGENTS.md
+!/CLAUDE.md
 reports/
 test-results/
 artifacts/
