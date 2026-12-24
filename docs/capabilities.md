@@ -16,6 +16,7 @@ The table lists helpers supplied by the Trollheim kit. UE4SS also exposes engine
 | Display a message on the local player's HUD | `api.hud.notify` | `hud::Client::notify`. [HUD notifications](hud-notifications.md) |
 | Discover and edit another mod's settings page | `api.settings.list/describe/read/write` | The native settings API operates on its DLL's own page. |
 | Receive completed crafts, backpack edits, journal changes and local gnome deaths or revives | `api.events.onCrafted`, `onInventoryChanged`, `onTrackedQuestChanged`, `onLifeChanged` | `events::Subscriptions` with typed callbacks. [Gameplay events](gameplay-events.md) |
+| Flag a mod that everyone in a lobby should have | `api.multiplayer.declare`, `issues`, `stay` and `leave` | `multiplayer::Declaration`. [Multiplayer mods](multiplayer-mods.md) |
 | Load mod data with a restored host world | `api.worldData.onReady` or `open`, with Lua values or JSON | `world_data::Client` with ready and leave callbacks and JSON values. [World data](world-data.md) |
 | Find assets, arbitrary actor components or world subsystems | `resolve`, `assets.blueprintClass`, `component`, `worldSubsystem` | Generated names and UE4SS reflection |
 | Inspect station crafting, building mode, NPC quest dialogue or Revel | Domain-specific helpers, including `quests.wouldTalkProgress` | Generated names and UE4SS reflection |

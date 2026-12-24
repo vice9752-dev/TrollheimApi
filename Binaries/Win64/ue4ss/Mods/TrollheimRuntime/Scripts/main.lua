@@ -145,6 +145,24 @@ end)
 local pendingWorldData = TrollheimNativeWorldData
 TrollheimNativeWorldData = nil
 for id, generation in pairs(pendingWorldData or {}) do registerWorldData(id, generation) end
+local function declareMod(id, version, label)
+    if closed then return end
+    local ok, result = pcall(api.multiplayer.declare, {id=id, version=version, label=label})
+    if ok then scope:defer(result)
+    else print("[TrollheimRuntime] " .. tostring(id) .. ": " .. tostring(result) .. "\n") end
+end
+TrollheimDeclareModV1 = declareMod
+scope:defer(function()
+    if TrollheimDeclareModV1 == declareMod then TrollheimDeclareModV1 = nil end
+end)
+local pendingMods = TrollheimNativeMods
+TrollheimNativeMods = nil
+for id, mod in pairs(pendingMods or {}) do declareMod(id, mod.version, mod.label) end
+do
+    local ok, result = pcall(require("TrollheimAPI.multiplayer_session"), api)
+    if ok then scope:defer(result)
+    else print("[TrollheimRuntime] Multiplayer mod checks unavailable: " .. tostring(result) .. "\n") end
+end
 ModRef.OnUnload = function()
     if worldBridge.stop then worldBridge.stop() end
     scope:close()

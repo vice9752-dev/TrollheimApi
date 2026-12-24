@@ -3,6 +3,7 @@ Menu.__index = Menu
 local reports = require("TrollheimAPI.diagnostics_report")
 local exportFolder = debug.getinfo(1,"S").source:sub(2):gsub("\\","/"):match("^(.*)/Scripts/[^/]+$")
 local core = require("TrollheimAPI.core")
+local multiplayer = require("TrollheimAPI.multiplayer")
 local entries = "/Game/Blueprints/Widgets/Settings/Entries/"
 local function valid(obj) return obj and obj:IsValid() end
 local function class(name) return StaticFindObject("/Script/UMG." .. name) end
@@ -200,6 +201,7 @@ function Menu:build()
     self.rows = {}
     self.highlighted = nil
     self.list:ClearChildren()
+    self:buildMultiplayer()
     self:buildDiagnostics()
     for _, mod in ipairs(self.diagnostics and {} or self.settings.list()) do
         local header = self.factory:Create(self.pc, self.headerType, self.pc)
@@ -308,6 +310,47 @@ function Menu:diagnosticAction(key,label,command)
     self.rows[entry.index]=entry
     self.list:AddChild(row)
     return entry
+end
+
+local function mismatch()
+    local issues, accepted = multiplayer.issues()
+    if issues and not accepted then return issues end
+end
+
+local function mismatchKey(issues)
+    local lines = {}
+    for i, issue in ipairs(issues or {}) do lines[i] = multiplayer.describe(issue) end
+    return table.concat(lines, "\n")
+end
+
+-- A guest's choice comes first in the tab until they stay or leave.
+function Menu:buildMultiplayer()
+    local issues = mismatch()
+    self.mismatch = mismatchKey(issues)
+    if not issues or self.diagnostics then return end
+    local function line(text)
+        local header = self.factory:Create(self.pc, self.headerType, self.pc)
+        header.Text_SettingName:SetTextTransformPolicy(0)
+        header.Text_SettingName:SetText(FText(text))
+        header:SetVisibility(3)
+        self.list:AddChild(header)
+    end
+    line("Your mods don't match this host's")
+    for _, issue in ipairs(issues) do line(multiplayer.describe(issue)) end
+    self:diagnosticAction("Stay", "Keep playing with these differences", function()
+        multiplayer.stay()
+        self:build()
+    end)
+    local confirmed, leave = false, nil
+    leave = self:diagnosticAction("Leave", "Return to the main menu", function()
+        local text = "Choose Leave again to confirm"
+        if confirmed then
+            local ok, reason = multiplayer.leave()
+            text = ok and "Leaving..." or tostring(reason)
+        end
+        confirmed = not confirmed
+        leave.row.Text_SettingName:SetText(FText(text))
+    end)
 end
 
 function Menu:buildDiagnostics()
@@ -520,7 +563,12 @@ function Menu:flush(redraw)
 end
 
 function Menu:refresh()
-    if self.settings.catalogRevision() ~= self.catalogRevision then self:build() end
+    if self.settings.catalogRevision() ~= self.catalogRevision then self:build()
+    elseif not self.diagnostics and self.mismatch ~= mismatchKey(mismatch()) then
+        -- Start on Stay so a held confirm cannot land on Leave.
+        self.selected = 1
+        self:build()
+    end
     if self.diagnostics then self:updateDiagnostics(); return end
     for _, entry in ipairs(self.rows) do
         if not entry.command then

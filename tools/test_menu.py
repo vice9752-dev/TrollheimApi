@@ -301,6 +301,22 @@ def verify(minimap):
             tap("Back")
             assert(rows()[1].Text_SettingName.text=="Performance diagnostics")
             local last=tick
+            local multiplayer=require("TrollheimAPI.multiplayer")
+            local plain=#rows()
+            multiplayer._publish({{kind="missing",id="Trail",label="Trail Markers",host="2"}})
+            screen.on=false; tick(); screen.on=true; tick(); tabs.selected="Video"; tick(); tabs.selected="Mods"; tick()
+            assert(#rows()==plain+4 and rows()[2].Text_SettingName.text=="Missing: Trail Markers 2")
+            assert(rows()[3].Rotator_SettingValue.value=="Stay" and rows()[4].Rotator_SettingValue.value=="Leave")
+            assert(pc.focus==rows()[3].Button_Increase)
+            local leaves=0
+            multiplayer.leave=function() leaves=leaves+1; return true end
+            rows()[4].Button_Increase:click(); assert(leaves==0)
+            assert(rows()[4].Text_SettingName.text:find("confirm",1,true))
+            rows()[4].Button_Increase:click(); assert(leaves==1)
+            rows()[3].Button_Increase:click()
+            assert(#rows()==plain and rows()[1].Text_SettingName.text=="Performance diagnostics")
+            assert(select(2,multiplayer.issues())==true)
+            last=tick
             ModRef.OnUnload(); assert(not timerDelay and not tabs.button and #tabs.switcher.children==0)
             assert(nativeStops==2 and TrollheimRegisterSettingsV1==nil)
             local count=scans
