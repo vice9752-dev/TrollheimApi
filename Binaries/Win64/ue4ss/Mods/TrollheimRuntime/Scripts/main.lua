@@ -181,6 +181,24 @@ do
     if ok then scope:defer(result)
     else print("[TrollheimRuntime] Custom colors unavailable: " .. tostring(result) .. "\n") end
 end
+local function addRecipe(recipe)
+    if closed then return end
+    local ok, result = pcall(api.recipes.add, recipe)
+    if ok then scope:defer(result)
+    else print("[TrollheimRuntime] " .. tostring(recipe.mod) .. ": " .. tostring(result) .. "\n") end
+end
+TrollheimAddRecipeV1 = addRecipe
+scope:defer(function()
+    if TrollheimAddRecipeV1 == addRecipe then TrollheimAddRecipeV1 = nil end
+end)
+local pendingRecipes = TrollheimNativeRecipes
+TrollheimNativeRecipes = nil
+for _, recipe in ipairs(pendingRecipes or {}) do addRecipe(recipe) end
+do
+    local ok, result = pcall(require("TrollheimAPI.recipes_session"), api)
+    if ok then scope:defer(result)
+    else print("[TrollheimRuntime] Custom recipes unavailable: " .. tostring(result) .. "\n") end
+end
 ModRef.OnUnload = function()
     if worldBridge.stop then worldBridge.stop() end
     scope:close()

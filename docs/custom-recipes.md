@@ -1,0 +1,64 @@
+# Add crafting recipes
+
+Your mod can add recipes that make items already in the game. You choose the ingredients, the result and the amount, and name a game recipe whose crafting stations to use. The game's own recipes stay unchanged.
+
+New items and building recipes aren't supported yet.
+
+## Lua
+
+Add your recipes when your script starts.
+
+```lua
+local api = require("TrollheimAPI")
+
+if api.recipes then
+    ModRef.OnUnload = api.recipes.add({
+        mod = "CampRecipes",
+        id = "NeedleRope",
+        output = "Item_TwinedRope",
+        amount = 2,
+        inputs = {Item_KirskalLeaf=1, Item_FirNeedle=5},
+        like = "Recipe_ImprovisedBandage"
+    })
+end
+```
+
+| Field | Value |
+| --- | --- |
+| `mod` | Your installed mod folder name. |
+| `id` | Up to 32 letters and digits, starting with a letter. |
+| `output` | The item to make. |
+| `amount` | How many to make, from 1 to 999. Defaults to 1. |
+| `inputs` | One to five items and their amounts, from 1 to 999. |
+| `like` | A game recipe. Yours appears at the same stations and takes as long to craft. |
+| `unlock` | `start` makes the recipe known from the beginning. `ingredients` uses the game's rule for discovering a recipe by finding all its ingredients. Defaults to `start`. |
+
+`add` returns a function that removes the recipe. `api.recipes.list()` lists the recipes added on this PC. Your recipes appear under **Ungrouped Recipes**.
+
+Items must be used by at least one of the game's recipes. To see every recipe and item name, copy `tools/RecipeProbe` to your `Mods` folder, start the game and open `recipe-probe.txt` in that folder. Remove the probe afterwards because it adds a test recipe of its own.
+
+If a recipe can't be added, `UE4SS.log` gives the reason. The [CampRecipes example](../Developer/examples/CampRecipes/Scripts/main.lua) adds two recipes.
+
+## C++
+
+Link your DLL to `Trollheim::Recipes`, include [recipes.hpp](../Developer/native/include/trollheim/recipes.hpp) and keep each recipe on your mod class. Forward UE4SS's Lua start callback.
+
+```cpp
+trollheim::recipes::Recipe rope{{
+    "CampRecipes", "NeedleRope", "Item_TwinedRope",
+    {{"Item_KirskalLeaf", 1}, {"Item_FirNeedle", 5}},
+    "Recipe_ImprovisedBandage", 2}};
+
+// In your Lua start callback:
+rope.attach(name, main);
+```
+
+## Limits, saves and multiplayer
+
+The game crafts by recipe ID, and mods can't create new IDs. Each custom recipe takes over one of the 31 recipes that the developers marked as deprecated and switched off. All mods together share those 31.
+
+A world save remembers which of those recipes are unlocked. The runtime picks them from `mod` and `id`, so don't rename either after release. Installing or removing other recipe mods can move a recipe to a different one. A recipe with `unlock = "ingredients"` may then need to be discovered again, or may already be known.
+
+Everyone in a lobby needs the same recipe mods. Otherwise the same ID can mean a different recipe on each PC. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told. Custom recipes haven't been tested in multiplayer.
+
+[Guide contents](../README.md)

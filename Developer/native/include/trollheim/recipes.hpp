@@ -1,0 +1,34 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace RC { struct CStringView; namespace LuaMadeSimple { class Lua; } }
+
+namespace trollheim::recipes {
+enum class Unlock { Start, Ingredients };
+
+struct Input {
+    std::string item;
+    int amount;
+};
+
+struct Definition {
+    std::string mod_id; // Installed mod folder name.
+    std::string id;     // Letters and digits. Never rename it.
+    std::string output; // Game item to make, such as Item_MossCloak.
+    std::vector<Input> inputs; // One to five different items.
+    std::string like;   // Game recipe whose stations and craft time to use.
+    int amount = 1;
+    Unlock unlock = Unlock::Start;
+};
+
+// Adds a recipe for an item that is already in the game.
+class Recipe {
+public:
+    explicit Recipe(const Definition& definition);
+    void attach(RC::CStringView name, RC::LuaMadeSimple::Lua& main) const;
+private:
+    std::string script_;
+};
+}

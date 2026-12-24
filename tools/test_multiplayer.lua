@@ -201,6 +201,7 @@ assert(cancelled == 1 and unhooked == 1 and multiplayer.issues() == nil)
 -- Native mods can declare before or after the runtime script starts.
 package.loaded["TrollheimAPI.multiplayer_session"] = function() return function() end end
 package.loaded["TrollheimAPI.cosmetics_session"] = function() return function() end end
+package.loaded["TrollheimAPI.recipes_session"] = function() return function() end end
 package.loaded["TrollheimAPI.world_data"] = {bridge={}}
 package.loaded["TrollheimAPI"] = {multiplayer=multiplayer, hud=api.hud, scope=require("TrollheimAPI.scope")}
 local known = #multiplayer.mods()

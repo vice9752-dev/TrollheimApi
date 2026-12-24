@@ -48,6 +48,7 @@ Point `TROLLHEIM_KIT_DIR` to the folder containing the kit's `README.md`. For a 
 | `Trollheim::Settings` | Register a page in the Mods tab and read or update its values. Define `trollheim::settings::page()` once in your DLL. [C++ settings](cpp-settings.md) |
 | `Trollheim::Multiplayer` | Flag a mod that everyone in a lobby should have. [Multiplayer mods](multiplayer-mods.md) |
 | `Trollheim::Cosmetics` | Add hat, hair and beard colors. [Gnome colors](custom-cosmetics.md) |
+| `Trollheim::Recipes` | Add crafting recipes. [Crafting recipes](custom-recipes.md) |
 | `Trollheim::WorldData` | Read and write data that follows the host's world save. [Per-world data](world-data.md) |
 
 Each service supplies its headers and implementation. Keep the service objects on your mod class and forward the UE4SS start and stop callbacks as shown in each service's guide. A mod using multiple services calls them from the same pair of callbacks. Package your own `dlls/main.dll` and `enabled.txt` and list the Trollheim API Runtime as a requirement for the gameplay services.
