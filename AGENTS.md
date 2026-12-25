@@ -18,7 +18,8 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | New food and tools (`api.items`) | Verified in singleplayer with the CampGear example: a food with its own hunger and warmth was crafted and eaten, and a copy of the Flint Axe chopped and gave chopping experience. Saves written after a full restart still held both | The nourished, cold, burn and trauma effects, other tools, multiplayer |
 | New clothes (`color` in `api.items`) | Verified in singleplayer with the CampClothes example: a hat, a robe and bottoms were crafted and worn, and stayed on through a reload and a full restart. The hat and bottoms showed their own color, and the robe kept its Cold Resistance and Damage Resistance. `tools/WearProbe`, which uses the same method, also showed a dyed top | Cloaks, which other garments take a dye, multiplayer |
 | New furniture (`api.buildings`) | Verified in singleplayer: listed in the building menu with its own icon, text and cost, placed and saved. With two players: a guest saw the right model, placed one and removed one, and tables were still there after both rejoined. With `tools/BuildingProbe`, which uses the same method, a table was kept after a full restart and removing one gave the leaves back | A full restart after placing one through the API, the Pantry and ZiplinePole slots |
-| Walls, seats, stations and other buildings | Planned | |
+| Walls, seats, stations and other buildings | In progress: `tools/ShapeProbe` is ready for its first run in the game | Everything in the game |
+| New hat and clothing shapes | In progress: `tools/ShapeProbe` gives hats two models the game already contains. Models from outside need Unreal Engine 5.7 to make asset files | Everything in the game |
 | New hat and clothing shapes | Planned | |
 
 The C++ wrappers for these have only been compiled against stand-in headers. A real build needs the setup in [developer-quickstart.md](docs/developer-quickstart.md), including a GitHub account linked to Epic Games.
@@ -92,6 +93,7 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 
 ## Next
 
+1. Read `shape-probe.txt` from `tools/ShapeProbe` (a seat, a station, a wall, two hat shapes, and the list of unused buildings), then add what works to `api.buildings` and `api.items`. The probe uses the IDs `CampFurniture/CampStool`, `CampFurniture/CampWorkbench`, `CampClothes/CampNightcap` and `CampClothes/CampBucket`, so an example with those IDs keeps their slots.
 1. Pick up and drop a "Leftover Item" that has its right size, and check that no squares stay behind. The owner said it worked, but the save from that session still shows the dropped `Item_CharredWood` with one square instead of four, so look again. Three older autosaves of `World_195` still have the stuck squares. The newest does not, and `tools/BackpackRepair` is switched off. In that repair the game refused to remove the squares (`RemoveItemByInstance` returned false), and emptying the entries worked.
 2. Try CampGear and CampClothes with two players.
 3. Finish checking `api.buildings` with the CampFurniture example: restart the game after placing a table.
