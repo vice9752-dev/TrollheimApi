@@ -27,6 +27,7 @@ The folders under `Developer/examples` include the compiled DLLs. The links belo
 | [NativeEventLogger](../Developer/native/event_logger.cpp) | Change the selected quest or move an item in your backpack and check the log. Finish a craft as host to see the **Event Logger** HUD notification. [Gameplay events](gameplay-events.md) |
 | [NativeTrailMarkers](../Developer/native/trail_settings.cpp) | Open **Settings > Mods > Native Trail Markers** and change the marker style or scale. [Settings page and screenshot](cpp-settings.md#run-the-example) |
 | [NativeWorldNotes](../Developer/native/world_notes.cpp) | Load a host world, save and reload it. Look for the visit count increasing in the log. [Per-world data](world-data.md#working-examples) |
+| [NativeCampSupplies](../Developer/native/camp_supplies.cpp) | Craft an Autumn Bundle from two Kirskal leaves and build a Bundle Wall with it. The gnome creation screen gets a Moss beard color. [C++ mods](cpp.md) |
 
 Here's what CampJournal, NativePartyReport and NativeWorldNotes printed when I loaded a host world.
 

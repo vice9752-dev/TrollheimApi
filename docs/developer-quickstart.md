@@ -53,6 +53,8 @@ cmake --build build --config Game__Shipping__Win64 --target NativePartyReport
 cmake --install build --config Game__Shipping__Win64 --component PartyReport --prefix stage
 ```
 
+Keep the build folder's path short, such as `C:/src/build`, because the compiler can fail on long paths. The kit was also built with Ninja: replace the generator with `-G Ninja -DCMAKE_BUILD_TYPE=Game__Shipping__Win64` and leave out `-A x64` and `--config`. If Rust uses its GNU toolchain by default, set `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-msvc` first.
+
 Close the game. Copy `stage/Binaries` into the inner `TrollheimGnomes` folder and relaunch. Confirm the built DLL is at `Mods/NativePartyReport/dlls/main.dll` and check its log line again. For a new or existing DLL project, [link the kit to your own mod](cpp.md#link-the-kit-to-your-own-mod) and select the services you need.
 
 [Guide contents](../README.md)
