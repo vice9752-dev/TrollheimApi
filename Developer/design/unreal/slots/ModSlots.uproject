@@ -1,0 +1,10 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.7",
+	"Modules": [
+		{"Name": "VallhundGame", "Type": "Runtime", "LoadingPhase": "PreDefault"},
+		{"Name": "Angelscript", "Type": "Runtime", "LoadingPhase": "PreDefault"},
+		{"Name": "ModSlotsEditor", "Type": "Editor", "LoadingPhase": "Default"}
+	],
+	"Plugins": [{"Name": "PythonScriptPlugin", "Enabled": true}, {"Name": "EditorScriptingUtilities", "Enabled": true}]
+}
