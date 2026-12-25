@@ -170,6 +170,21 @@ return function(api)
             if ok then ready = ready + 1; report(entry.key, nil)
             else report(entry.key, reason) end
         end
+        -- The game finds a building's price by what a recipe makes, and also finds switched-off recipes.
+        -- Give the old recipe of a reused building the new ingredients.
+        for _, entry in ipairs(entries) do
+            local class = buildings[entry.recipe.output:lower()]
+            local slot = class and claimed[entry.slot] and game.recipes[entry.slot]
+            if slot and slot.Enabled then
+                for name, recipe in pairs(game.recipes) do
+                    local output = not claimed[name] and not recipe.Enabled and live(recipe.OutPutItem)
+                    if output and output:GetAddress() == class:GetAddress() then
+                        local ok, reason = pcall(function() recipe.InputItems = slot.InputItems end)
+                        report(entry.key .. " old recipe", not ok and reason or nil)
+                    end
+                end
+            end
+        end
         revision, sample = current, core.weakObject(list[1])
         samplePath = list[1]:GetFullName():match("%s(.+)$")
         local function count(list) local total = 0; for _ in pairs(list) do total = total + 1 end; return total end

@@ -247,6 +247,16 @@ extra()
 remove = buildings.add(base()); tick()
 assert(find("Camp Table") == slot and makes(class), "a reinstalled mod lost its slot")
 local others = {find("Other 1"), find("Other 2")}
+-- The game may read a building's price from its old, switched-off recipe.
+for title, output in pairs({["Camp Table"]="Camp/Table", ["Other 1"]="Other/B1", ["Other 2"]="Other/B2"}) do
+    if find(title) == "Tile_Pantry" then
+        assert(title == "Camp Table" or pantry.InputItems.list[1].Amount == 1)
+        local undo = recipes.add(recipe({id="Price", output=output, inputs={Item_Bandage=7}})); tick()
+        assert(pantry.InputItems.list[1].Amount == 7 and pantry.InputItems.list[1].ItemId == bandage and not pantry.Enabled,
+            "the old recipe kept its price")
+        undo(); tick()
+    end
+end
 
 -- A restart keeps every slot.
 local function restart()
