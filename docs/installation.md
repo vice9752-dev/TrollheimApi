@@ -38,6 +38,10 @@ With an XInput controller, press **View** (Back on Xbox 360) while Settings is o
 
 If the tab is missing, check that TrollheimModSettings is enabled. Look in `Binaries/Win64/ue4ss/UE4SS.log` for `TrollheimModSettings` and any startup errors. If you see `module 'TrollheimAPI' not found`, check that you extracted the runtime into the inner `TrollheimGnomes` folder.
 
+To update, close the game and extract the new ZIP over the old files. Keep the `item-slots.txt`, `food-slots.txt` and `building-slots.txt` files in `Mods/TrollheimRuntime`. The runtime writes them when a mod adds items or buildings, and your saves depend on them. If you delete them, items in a backpack can turn into other items.
+
+Before you uninstall, get rid of custom items in your backpack and chests, and remove custom buildings. Without the runtime they turn into unfinished game items and buildings. Copy the three slot files to a safe place if you may come back to the same world.
+
 To uninstall, close the game and remove `Mods/TrollheimRuntime`, `Mods/TrollheimModSettings` and `Mods/shared/TrollheimAPI` from the UE4SS folder. Mods that require the API also need to be removed or disabled. Each mod keeps its own saved settings in its mod folder.
 
 ### Steam library paths with non-ASCII characters

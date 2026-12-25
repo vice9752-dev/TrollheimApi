@@ -82,10 +82,13 @@ if __name__ == "__main__":
     kit = ROOT / "Developer"
     developer = [kit / name for name in ("API.txt", "reference.json", "Reference.html")]
     for pattern in ("examples/**/main.lua", "examples/**/enabled.txt", "examples/*/icons/*.png", "examples/*/models/*.glb", "examples/*/paks/*", "examples/*/dlls/main.dll", "editor/*.lua",
-                    "native/include/**/*.hpp", "native/tests/*.cpp", "native/*.cpp", "native/*.hpp"):
+                    "native/include/**/*.hpp", "native/tests/*.cpp", "native/*.cpp", "native/*.hpp", "design/**/*.py", "design/**/*.json", "design/**/*.figcraft"):
         developer.extend(kit.glob(pattern))
     developer.extend(kit / "native" / name for name in ("CMakeLists.txt", "TrollheimAPI.cmake", "README.txt", "enabled.txt"))
     tools = [p for p in (ROOT / "tools").iterdir() if p.suffix in {".py", ".lua", ".html"} and p.is_file()]
+    # The guides and tests use these mods.
+    for name in ("BodyProbe", "LobbyTest", "ModelSizes", "RecipeProbe"):
+        tools.extend(p for p in (ROOT / "tools" / name).rglob("*") if p.is_file() and p.name != "host.txt")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--sync-metadata", action="store_true", help="refresh the README version and tracked DLL checksums")
     args = parser.parse_args()

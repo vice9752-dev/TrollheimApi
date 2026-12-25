@@ -1,8 +1,10 @@
-# Sniccup's Trollheim Modding API 1.0.0
+# Sniccup's Trollheim Modding API 1.1.0
 
 I made this kit for people writing mods for Trollheim: Gnomes. Lua and C++ mods can follow the local gnome across travel and respawn, read the party and backpack, react to crafts and journal changes, and add controls to Settings > Mods. Mods can save their own data with the host's world. Loading an older backup brings back the mod data from that save.
 
 ![Lua and C++ mods use TrollheimAPI to access Trollheim: Gnomes through UE4SS reflection and native helpers.](images/trollheim-api.svg)
+
+This is an unofficial fork of [hiccup444/TrollheimGnomesAPI](https://github.com/hiccup444/TrollheimGnomesAPI) by Sniccup. It adds custom items, buildings, clothes, colors, 3D models and recipes, and a check for matching mods in multiplayer. Please report problems with these features to the fork.
 
 If you're installing someone else's mod, get the **Runtime** ZIP. If you're writing one, get the **Developer Kit** ZIP. It includes the runtime, the [example mods](docs/examples.md) and the [C++ project](Developer/native).
 
@@ -72,11 +74,12 @@ Each call to `api.observe()`, `api.onPlayerReady()` or `api.watchWorld()` also s
 | --- | --- |
 | [Maintain the kit](docs/maintaining-the-kit.md) | Run the API tests or rebuild the settings input helper when changing the kit itself. |
 
-## Planned features
+## Known limits
 
-I plan to add this feature after the initial release.
-
-- **Custom content.** Lua and C++ mods will be able to register custom items, buildings and cosmetics. [Gnome colors](docs/custom-cosmetics.md), [materials, foods, tools and clothes](docs/custom-items.md), [furniture](docs/custom-buildings.md) and [recipes](docs/custom-recipes.md) are the first parts.
+- Custom items and buildings take over ones that the game no longer uses, because saves can't store new ones. All mods together can add up to 28 materials, tools and clothes, 5 foods, 3 pieces of furniture and 6 walls or floors. [Items](docs/custom-items.md#limits-saves-and-multiplayer)
+- Keep the three `*-slots.txt` files in `Mods/TrollheimRuntime` when you update or reinstall. They record which game item each custom item uses in your saves.
+- Custom foods, tools and clothes were tested in singleplayer. Materials, furniture and the multiplayer check were also tested with two players.
+- Everything was tested on game build 27576488. A game update can break it.
 
 ## License
 
