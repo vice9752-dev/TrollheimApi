@@ -23,7 +23,7 @@ scope:defer(api.buildings.add({
 
 Everything except the look still comes from the building or hat in `like`. If the model can't be loaded, the copied look stays and `UE4SS.log` gives the reason.
 
-In the game, a hat with its own model sat right on a gnome's head and showed its model when it was dropped. A stool with its own model could be placed and sat on. Multiplayer hasn't been tested. Everyone in a lobby needs your mod to see its models.
+In the game, a hat with its own model sat right on a gnome's head and showed its model when it was dropped. A stool with its own model could be placed and sat on, and gnomes bumped into it. Multiplayer hasn't been tested. Everyone in a lobby needs your mod to see its models.
 
 ## Make the file
 
@@ -48,7 +48,7 @@ Restart the game after you change the file.
 
 So leave the origin where it is and build the hat around it. An opening about 19 cm wide, 7 cm up and 1.6 cm to the front fits the gnome we tried. The hat moves with the head and doesn't bend like cloth. Other clothes can't have their own model yet.
 
-A dropped hat lies on its lowest point. This only works if you applied its location, rotation and scale.
+A dropped hat rests on its lowest point and stays level, so a wide one sticks out on a slope. This only works if you applied its location, rotation and scale.
 
 `color` doesn't change a hat that has its own model.
 
