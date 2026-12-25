@@ -69,7 +69,7 @@ scope:defer(api.items.add({
 | `warmth` | Adds warmth. |
 | `cold`, `burn`, `trauma` | Lowers that condition. |
 
-The number is a level, not an amount. The game turns it into an amount for the tooltip, and also counts the tier of the copied food. A hunger level of 7 on a grilled blueberry shows as -35 Hunger. Only changing `hunger` has been tested in the game.
+The number is a level, not an amount. The game turns it into an amount for the tooltip, and also counts the tier of the copied food. A hunger level of 7 on a grilled blueberry shows as -35 Hunger. Changing `hunger` and `warmth` has been tested in the game.
 
 What happens when a player cooks your food is copied too.
 
