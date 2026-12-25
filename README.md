@@ -8,6 +8,8 @@ TrollheimApi started from [Sniccup's Trollheim Modding API](https://github.com/h
 
 If you're installing someone else's mod, get the **Runtime** ZIP. If you're writing one, get the **Developer Kit** ZIP. It includes the runtime, the [example mods](docs/examples.md) and the [C++ project](Developer/native).
 
+[Camp Pack](https://github.com/vice9752-dev/TrollheimApi/tree/multiplayer-compat/CampPack) is a complete mod made with this API. It adds a snack, an axe, two pieces of clothing and a stool.
+
 You can verify each prebuilt DLL against the [SHA-256 checksums](SHA256SUMS).
 
 ## Why should I use this?
