@@ -4,6 +4,7 @@
 local slots = {}
 local source = debug.getinfo(1, "S").source:gsub("\\", "/")
 local mods = source:match("^@(.*/)[^/]+/TrollheimAPI/item_slots%.lua$")
+slots.mods = mods
 slots.path = mods and mods .. "TrollheimRuntime/item-slots.txt"
 
 local folders = {

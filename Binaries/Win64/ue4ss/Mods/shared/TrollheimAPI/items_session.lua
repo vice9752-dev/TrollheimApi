@@ -3,11 +3,12 @@
 local core = require("TrollheimAPI.core")
 local slots = require("TrollheimAPI.item_slots")
 local live = core.live
-local dataPart = "OL_ItemFragment_InventoryData"
+local dataPart, lookPart = "OL_ItemFragment_InventoryData", "OL_InventoryFragment_WidgetAppearance"
 -- Copying these parts was tested in the game. Tools, clothes and food have others.
-local plainParts = {[dataPart]=true, OL_InventoryFragment_WidgetAppearance=true,
+local plainParts = {[dataPart]=true, [lookPart]=true,
     OL_InventoryFragment_WorldSettings=true, InventoryFragment_VisualRepresentation=true}
-local copies = 0
+local maxIcon, maxBytes = 1024, 4 * 1024 * 1024
+local copies, textures = 0, {}
 
 local function short(object) return live(object) and object:GetFName():ToString() or "none" end
 local function parts(defaults)
@@ -35,7 +36,39 @@ local function check(item, game)
     return class:GetCDO(), list
 end
 
-local function write(target, item, donor, list)
+-- Check the file first, so the game never decodes something that is not a reasonable PNG.
+local function checkPng(path)
+    local file = assert(io.open(path, "rb"))
+    local head, size = file:read(24), file:seek("end")
+    file:close()
+    assert(head and #head == 24 and head:sub(1, 8) == "\137PNG\r\n\26\n" and head:sub(13, 16) == "IHDR", "the icon is not a PNG")
+    local width, height = (">I4I4"):unpack(head, 17)
+    assert(width > 0 and height > 0 and width <= maxIcon and height <= maxIcon,
+        ("the icon is %dx%d, but the limit is %dx%d"):format(width, height, maxIcon, maxIcon))
+    assert(size <= maxBytes, "the icon file is larger than 4 MB")
+end
+
+-- Returns a reference that the game's own icon field accepts.
+local function loadIcon(manager, item)
+    local path = assert(slots.mods, "cannot locate the mods folder") .. item.mod .. "/" .. item.icon
+    local texture = live(textures[path])
+    if not texture then
+        checkPng(path)
+        local rendering = assert(live(StaticFindObject("/Script/Engine.Default__KismetRenderingLibrary")),
+            "the game cannot load images")
+        texture = assert(live(rendering:ImportFileAsTexture2D(manager, path)), "the game could not read the icon")
+        -- Items only refer to icons by path. Keep the game from unloading the texture.
+        manager:AddLoadedAsset(texture, "TrollheimAPI")
+        textures[path] = texture
+    end
+    local kismet = assert(live(StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")))
+    local reference = kismet:Conv_ObjectToSoftObjectReference(texture)
+    local target = live(reference:GetWeakPtr():Get())
+    assert(target and target:GetAddress() == texture:GetAddress(), "the icon has no usable reference")
+    return reference
+end
+
+local function write(target, item, donor, list, icon)
     local made = {}
     for i, part in ipairs(list) do
         copies = copies + 1
@@ -44,6 +77,8 @@ local function write(target, item, donor, list)
         if short(part:GetClass()) == dataPart then
             if item.weight then made[i].ItemWeight = item.weight end
             if item.stack then made[i].MaxStackSize = item.stack end
+        elseif icon and short(part:GetClass()) == lookPart then
+            made[i].Icon = icon
         end
     end
     -- Copy a list of the right length, then replace its entries.
@@ -111,7 +146,11 @@ return function(api, game, manager, report)
                 claimed[entry.slot] = true
                 api.items._claim(claimed)
                 local class = classes[entry.slot]
-                write(class:GetCDO(), entry.item, entry.donor, entry.parts)
+                -- An item without its icon still works, and players may already carry it.
+                local found, icon = true, nil
+                if entry.item.icon then found, icon = pcall(loadIcon, manager, entry.item) end
+                report(entry.key .. " icon", not found and icon or nil)
+                write(class:GetCDO(), entry.item, entry.donor, entry.parts, found and icon or nil)
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 class:GetCDO().bIsEnabled = true
                 placed[entry.key] = class

@@ -1,6 +1,7 @@
 #include <Mod/CppUserModBase.hpp>
 #include <LuaMadeSimple/LuaMadeSimple.hpp>
 #include <trollheim/items.hpp>
+#include <algorithm>
 #include <stdexcept>
 
 namespace {
@@ -12,6 +13,22 @@ std::string literal(const std::string& text) {
         result += '\\' + std::string(3 - digits.size(), '0') + digits;
     }
     return result + '"';
+}
+
+// The path is joined to the mod's folder, so it must not lead out of it.
+bool icon_path(const std::string& path) {
+    const std::string first = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
+    if (path.size() > 96 || path.size() < 5) return false;
+    const auto ending = path.substr(path.size() - 4);
+    if (ending != ".png" && ending != ".PNG") return false;
+    for (std::size_t start = 0; start <= path.size();) {
+        const auto end = std::min(path.find('/', start), path.size());
+        const auto name = path.substr(start, end - start);
+        if (name.empty() || first.find(name[0]) == std::string::npos ||
+            name.find_first_not_of(first + "-.") != std::string::npos) return false;
+        start = end + 1;
+    }
+    return true;
 }
 }
 
@@ -29,6 +46,8 @@ Item::Item(const Definition& value) {
         throw std::invalid_argument("Expected text of up to 240 bytes");
     if (value.like.size() < 6 || value.like.compare(0, 5, "Item_") != 0 || !valid(value.like, 96, "_"))
         throw std::invalid_argument("Expected a game item such as Item_TwinedRope");
+    if (!value.icon.empty() && !icon_path(value.icon))
+        throw std::invalid_argument("Expected a PNG in your mod folder, such as icons/bundle.png");
     if (value.weight && (*value.weight < 0 || *value.weight > 999))
         throw std::invalid_argument("Expected a weight from 0 to 999");
     if (value.stack && (*value.stack < 1 || *value.stack > 999))
@@ -37,6 +56,7 @@ Item::Item(const Definition& value) {
         + ",like=" + literal(value.like);
     if (!value.description.empty()) item += ",description=" + literal(value.description);
     if (!value.flavor.empty()) item += ",flavor=" + literal(value.flavor);
+    if (!value.icon.empty()) item += ",icon=" + literal(value.icon);
     if (value.weight) item += ",weight=" + std::to_string(*value.weight);
     if (value.stack) item += ",stack=" + std::to_string(*value.stack);
     item += "}";

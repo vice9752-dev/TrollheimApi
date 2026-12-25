@@ -1,8 +1,8 @@
 # Add items
 
-Your mod can add new materials with their own name, text, weight and stack size. Players can craft them, carry them, drop them and use them in recipes.
+Your mod can add new materials with their own name, icon, text, weight and stack size. Players can craft them, carry them, drop them and use them in recipes.
 
-An item copies its look from a game material. Your own icons and models, and new tools, clothes and food, aren't supported yet.
+An item copies its look from a game material, and you can give it your own icon. Your own models, and new tools, clothes and food, aren't supported yet. A dropped item keeps the copied model.
 
 ## Lua
 
@@ -18,6 +18,7 @@ scope:defer(api.items.add({
     name = "Leaf Bundle",
     flavor = "A tidy bundle of leaves, tied for the road.",
     like = "Item_TwinedRope",
+    icon = "icons/leaf-bundle.png",
     weight = 1,
     stack = 10
 }))
@@ -38,12 +39,23 @@ ModRef.OnUnload = function() scope:close() end
 | `name` | Up to 48 bytes. |
 | `description`, `flavor` | Optional text of up to 240 bytes each. The game shows the flavor in italics below the description. |
 | `like` | The game material whose icon, model, size and tags to copy. A game recipe must use it. |
+| `icon` | Optional PNG inside your mod folder. See [Icons](#icons). Defaults to the copied material's icon. |
 | `weight` | From 0 to 999. Defaults to the copied material's. |
 | `stack` | How many fit in one stack, from 1 to 999. Defaults to the copied material's. |
 
 Recipes refer to your item as `mod/id`, both as an output and as an input. `add` returns a function that removes the item, and `api.items.list()` lists the items added on this PC.
 
 If an item can't be added, `UE4SS.log` gives the reason. The [CampItems example](../Developer/examples/CampItems/Scripts/main.lua) adds an item with recipes to pack and unpack it.
+
+## Icons
+
+Put the PNG in your mod folder and give its path from there, such as `icons/leaf-bundle.png`. Use letters, digits, `_`, `-` and `.` in names, and `/` between folders.
+
+- Use a square picture with a transparent background. 256x256 suits the backpack and the crafting screen. The limit is 1024x1024 and 4 MB.
+- The game draws its own paper background behind the picture.
+- Restart the game after you change the file.
+
+If the icon can't be loaded, the item keeps the copied icon and `UE4SS.log` gives the reason.
 
 ## C++
 
@@ -52,7 +64,7 @@ Link your DLL to `Trollheim::Items`, include [items.hpp](../Developer/native/inc
 ```cpp
 trollheim::items::Item bundle{{
     .mod_id = "CampItems", .id = "LeafBundle", .name = "Leaf Bundle",
-    .like = "Item_TwinedRope", .weight = 1, .stack = 10}};
+    .like = "Item_TwinedRope", .icon = "icons/leaf-bundle.png", .weight = 1, .stack = 10}};
 
 // In your Lua start callback:
 bundle.attach(name, main);

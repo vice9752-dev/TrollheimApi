@@ -55,13 +55,13 @@ local function part(kind, fields)
     return value
 end
 function StaticConstructObject(class, _, name, _, _, _, _, template)
-    local value = object(nil, name:ToString(), {ItemWeight=template.ItemWeight, MaxStackSize=template.MaxStackSize})
+    local value = object(nil, name:ToString(), {ItemWeight=template.ItemWeight, MaxStackSize=template.MaxStackSize, Icon=template.Icon})
     function value:GetClass() return class end
     return value
 end
 local function item(path, name, options)
     options = options or {}
-    local list = {part("OL_InventoryFragment_WidgetAppearance"),
+    local list = {part("OL_InventoryFragment_WidgetAppearance", {Icon="game icon"}),
         part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30})}
     if options.extra then list[3] = part(options.extra) end
     local defaults = record({DisplayName=FText(options.title or name), Description=FText("d"),
@@ -76,9 +76,14 @@ local function data(class)
 end
 
 -- An in-memory item-slots.txt
-local files, broken = {}, nil
+local files, broken, pictures = {}, nil, {}
 local realOpen = io.open
 io.open = function(path, mode)
+    if path:find("%.png$") then
+        local picture = pictures[path:match("/Mods/(.+)$")]
+        if not picture then return nil, "no such file", 2 end
+        return {read=function(_, count) return picture:sub(1, count) end, seek=function() return #picture end, close=function() end}
+    end
     if not path:find("item-slots", 1, true) then return realOpen(path, mode) end
     if mode == "r" then
         if broken == "read" then return nil, "denied", 13 end
@@ -108,7 +113,10 @@ local function fails(changes, why)
 end
 fails({mod="../x"}, "folder name"); fails({id="a b"}, "letters and digits"); fails({name=" "}, "expected a name")
 fails({name="<b>x"}, "expected a name"); fails({description="a\nb"}, "description"); fails({flavor=("x"):rep(241)}, "flavor")
-fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, "stack"); fails({icon="x"}, "unknown item field")
+fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, "stack"); fails({colour="x"}, "unknown item field")
+for _, bad in ipairs({"x", "x.jpg", "../x.png", "a/../x.png", "/x.png", "C:/x.png", "a\\x.png", "a//x.png", ".png", "a/.png", "x .png", 1}) do
+    fails({icon=bad}, "expected icon")
+end
 assert(#items.list() == 0)
 local stale = items.add(base({name="Old"}))
 local removeBundle = items.add(base())
@@ -155,6 +163,13 @@ local kept = {}
 local manager = object(nil, "Manager")
 function manager:AddLoadedAsset(value) kept[value] = true end
 function FindFirstOf() return manager end
+local rendering, imports, unreadable = object("/Script/Engine.Default__KismetRenderingLibrary", "Rendering"), 0, false
+function rendering:ImportFileAsTexture2D(context, path)
+    assert(context == manager and path:find("/Mods/Camp/icons/", 1, true), path)
+    imports = imports + 1
+    if unreadable then return {IsValid=function() return false end} end
+    return object(nil, "Texture2D_" .. imports)
+end
 local loops = {}
 package.loaded["TrollheimAPI.diagnostics"] = {count=function() end, timers=function()
     return function(_, fn) local id = {}; loops[id] = fn; return id end, function(id) loops[id] = nil end
@@ -186,6 +201,33 @@ assert(data(bundle).ItemWeight == 2 and data(bundle).MaxStackSize == 5 and kept[
 assert(bundle:GetCDO().Description:ToString() == "" and data(rope).ItemWeight == 3 and data(rope).MaxStackSize == 30, "changed the copied item")
 assert(makes(bundle) and makes(leaf).InputItems.list[1].ItemId == bundle)
 assert(files[slots.path] == "camp/bundle " .. slot .. "\n" and logged("2 ready, with 1 custom items"))
+
+-- Icons
+local function look(class) return class:GetCDO().Fragments.list[1].Icon end
+local function png(width, height) return "\137PNG\r\n\26\n\0\0\0\13IHDR" .. (">I4I4"):pack(width, height) .. "rest" end
+local function withIcon(changes)
+    changes.icon = changes.icon or "icons/bundle.png"
+    items.add(base(changes)); tick()
+    assert(find(changes.name or "Camp Bundle") == slot, "an icon moved or removed the item")
+    return look(bundle)
+end
+assert(look(bundle) == "game icon")
+assert(withIcon({}) == "game icon" and logged("item camp/bundle icon: ") and logged("no such file"))
+pictures["Camp/icons/bundle.png"] = "GIF89a, and enough other bytes to read"
+assert(withIcon({}) == "game icon" and logged("the icon is not a PNG"))
+pictures["Camp/icons/bundle.png"] = png(2048, 64)
+assert(withIcon({}) == "game icon" and logged("the icon is 2048x64"))
+pictures["Camp/icons/bundle.png"] = png(64, 64) .. ("x"):rep(4 * 1024 * 1024)
+assert(withIcon({}) == "game icon" and logged("larger than 4 MB") and imports == 0, "the game was given a bad file")
+pictures["Camp/icons/bundle.png"] = png(256, 256)
+unreadable = true
+assert(withIcon({}) == "game icon" and logged("could not read the icon"))
+unreadable = false
+local picture = withIcon({}):GetWeakPtr():Get()
+assert(picture:GetFName():ToString() == "Texture2D_2" and kept[picture] and look(rope) == "game icon", "changed the copied item")
+assert(withIcon({weight=2}):GetWeakPtr():Get() == picture and imports == 2, "loaded the same icon twice")
+removeBundle = items.add(base()); tick()
+assert(look(bundle) == "game icon", "kept a removed icon")
 
 -- An item keeps its slot when other mods come and go, even one that would have taken it.
 local rival

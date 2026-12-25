@@ -81,7 +81,7 @@ if __name__ == "__main__":
     ]
     kit = ROOT / "Developer"
     developer = [kit / name for name in ("API.txt", "reference.json", "Reference.html")]
-    for pattern in ("examples/**/main.lua", "examples/**/enabled.txt", "examples/*/dlls/main.dll", "editor/*.lua",
+    for pattern in ("examples/**/main.lua", "examples/**/enabled.txt", "examples/*/icons/*.png", "examples/*/dlls/main.dll", "editor/*.lua",
                     "native/include/**/*.hpp", "native/tests/*.cpp", "native/*.cpp", "native/*.hpp"):
         developer.extend(kit.glob(pattern))
     developer.extend(kit / "native" / name for name in ("CMakeLists.txt", "TrollheimAPI.cmake", "README.txt", "enabled.txt"))
