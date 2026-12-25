@@ -8,27 +8,25 @@ local maxAttempts = 5
 
 local function log(message) print("[TrollheimRuntime] Multiplayer mods: " .. tostring(message) .. "\n") end
 
+-- The notification has one line and cuts off anything longer than about 50 characters.
 local function summary(issues)
-    local names = {missing={}, version={}, extra={}}
-    for _, issue in ipairs(issues) do table.insert(names[issue.kind], issue.label) end
-    local parts = {}
-    for _, row in ipairs({{"missing", "You're missing "}, {"version", "Different version of "},
-        {"extra", "The host doesn't have "}}) do
-        local list = names[row[1]]
-        if #list > 0 then
-            local text = table.concat(list, ", ", 1, math.min(2, #list))
-            if #list > 2 then text = text .. " and " .. (#list - 2) .. " more" end
-            parts[#parts+1] = row[2] .. text .. "."
-        end
+    return ("%d %s. See Settings > Mods."):format(#issues, #issues == 1 and "difference" or "differences")
+end
+
+-- A new guest's gnome is already in the world behind this screen, where a notification fades unseen.
+local function creating()
+    for _, screen in ipairs(FindAllOf("CharacterCustomizationScreenWidget_AS") or {}) do
+        local ok, open = pcall(function() return live(screen) ~= nil and screen:IsActivated() end)
+        if ok and open then return true end
     end
-    parts[#parts+1] = "Open Settings > Mods to stay or leave."
-    return table.concat(parts, " ")
+    return false
 end
 
 return function(api)
     local multiplayer = api.multiplayer
     local guests, token = {}, 0
     local receive, hostMods, compared, notified, lastError = wire.receiver(), nil, nil, nil, nil
+    local settled, refused = 0, nil
     local stopped = false
 
     local function send(controller, body)
@@ -59,6 +57,7 @@ return function(api)
             guest.attempts = guest.attempts + 1
             local ok, reason = pcall(send, controller, body)
             guest.sent = ok
+            if ok then log("sent the host's list to a guest") end
             if not ok then log("could not send the host's list: " .. tostring(reason)) end
         end)
         guests = seen or {}
@@ -75,17 +74,30 @@ return function(api)
         end
         local issues, accepted = multiplayer.issues()
         if not issues then return end
-        local text = summary(issues)
-        if accepted or notified == text then return end
-        -- The HUD is unavailable until the gnome spawns. Keep trying until it accepts the message.
-        if api.session().phase == "ready" and api.hud.notify("Mods don't match", text) then
-            notified = text
-            for _, issue in ipairs(issues) do log(multiplayer.describe(issue)) end
+        local differences = {}
+        for i, issue in ipairs(issues) do differences[i] = multiplayer.describe(issue) end
+        local current = table.concat(differences, "\n")
+        if accepted or notified == current then return end
+        -- Wait for the gnome, then until the creation screen stays closed for a few seconds. Looking for
+        -- the screen is slow, so do it every third second.
+        if api.session().phase ~= "ready" then settled = 0; return end
+        settled = settled + 1
+        if settled % 3 ~= 0 then return end
+        if creating() then settled = 0; return end
+        if settled < 6 then return end
+        local shown, reason = api.hud.notify("Mods don't match", summary(issues))
+        if shown then
+            notified, refused = current, nil
+            for _, text in ipairs(differences) do log(text) end
+        elseif reason ~= refused then
+            refused = reason
+            log("could not show the notification yet: " .. tostring(reason))
         end
     end
 
     local function forget()
         receive, hostMods, compared, notified = wire.receiver(), nil, nil, nil
+        settled, refused = 0, nil
         multiplayer._publish(nil)
     end
     forget()

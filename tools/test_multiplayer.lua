@@ -169,9 +169,21 @@ deliver(localController, hostMessages[1])
 phase = "awaiting_player"; tick()
 local found, accepted = multiplayer.issues()
 assert(#found == 1 and found[1].kind == "missing" and not accepted and #hud == 0)
-phase, hudReady = "ready", false; tick(); assert(#hud == 0)
-hudReady = true; tick(); tick()
-assert(#hud == 1 and hud[1][2]:find("missing Trail Markers", 1, true) and hud[1][2]:find("Settings > Mods", 1, true))
+local function seconds(count) for _ = 1, count do tick() end end
+-- The gnome exists while the player still creates it. A closed screen can stay in memory.
+local open, closed = true, {IsValid=function() return true end, IsActivated=function() return false end}
+function FindAllOf(name)
+    assert(name == "CharacterCustomizationScreenWidget_AS")
+    return {closed, {IsValid=function() return true end, IsActivated=function() return open end}}
+end
+phase = "ready"; seconds(30); assert(#hud == 0, "notified behind the creation screen")
+open = false; seconds(5); assert(#hud == 0, "did not wait for the screen to clear")
+hudReady = false; before = #printed; seconds(9)
+assert(#hud == 0 and #printed == before + 1 and printed[#printed]:find("busy", 1, true), "did not log one reason")
+hudReady = true; seconds(9)
+assert(#hud == 1 and hud[1][2] == "1 difference. See Settings > Mods.")
+assert(table.concat(printed):find("Missing: Trail Markers 2.0.0", 1, true))
+FindAllOf = function() end
 local gs = world.GameState
 world.GameState = nil; tick(); assert(multiplayer.issues(), "travel cleared the host's list")
 world.GameState = gs
@@ -179,7 +191,7 @@ multiplayer.stay(); deliver(localController, hostMessages[1]); tick()
 found, accepted = multiplayer.issues()
 assert(accepted and #hud == 1, "asked again after the player stayed")
 local withdrawMine = multiplayer.declare({id="Trail", version="1.0.0", label="Trail Markers"})
-tick()
+seconds(6)
 found, accepted = multiplayer.issues()
 assert(found[1].kind == "version" and not accepted and #hud == 2, "a new difference was not shown")
 withdrawMine()

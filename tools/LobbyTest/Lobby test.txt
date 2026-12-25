@@ -33,7 +33,9 @@ HOST: BEFORE YOU START
 PART 1: THE MOD NOTICE (the guest watches)
 ------------------------------------------
  [ ] 1. The guest joins. Once the gnome is in the world, the message
-        "Mods don't match" appears.  >> Take a screenshot.
+        "Mods don't match" and "3 differences. See Settings > Mods."
+        appears after a few seconds. If the guest creates a gnome first, it
+        appears after that.  >> Take a screenshot.
  [ ] 2. The guest opens Settings > Mods. The top lists three differences:
           Missing:            Test A
           Different version:  Test B (host 2.0.0, yours 1.0.0)
@@ -42,7 +44,8 @@ PART 1: THE MOD NOTICE (the guest watches)
  [ ] 3. The guest chooses Stay. The list goes away and the game goes on.
  [ ] 4. The guest quits to the main menu and joins again. The message comes
         back. In Settings > Mods, choose Leave, then Leave again.
-        The guest lands in the main menu. The host keeps playing.
+        The guest lands in the main menu, after the game's intro. The host
+        keeps playing.
  [ ] 5. BOTH press F8 once. This makes the test mods match.
  [ ] 6. The guest joins again. This time no message appears.
 

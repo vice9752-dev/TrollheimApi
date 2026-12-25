@@ -10,9 +10,9 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 
 | Feature | Lua | Not covered yet |
 | --- | --- | --- |
-| Gnome colors (`api.cosmetics`) | Verified in singleplayer, including after a restart | Other players seeing them |
+| Gnome colors (`api.cosmetics`) | Verified in singleplayer, including after a restart | A guest's view of the host's colors, rejoining. The host saw the guest's |
 | Recipes for existing items (`api.recipes`) | Verified in singleplayer: made by hand, one and two ingredients | Other stations, three or more ingredients, `unlock = "ingredients"`, multiplayer |
-| Multiplayer mod checks (`api.multiplayer`) | Tested offline | Everything that needs two players: the notice, Stay and Leave |
+| Multiplayer mod checks (`api.multiplayer`) | Verified with two players: the guest's list of missing, different and extra mods, Stay, Leave and the notice when rejoining | The shorter notice, the notice after creating a gnome, and matching mods giving no notice |
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart | Two mods competing for a slot in the game, multiplayer |
 | Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack | The crafting screen, multiplayer |
 | New tools, clothes and food | Planned | |
@@ -79,6 +79,7 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 - **Buildings:** a definition such as `Tile_Table_1x1_01` is an item with a `BaseType` (the actor) and `StructureData` (meshes and sockets). Plain furniture uses the shared `PlaceableProp` actor, so its look is all data. Saves store a placed one as the asset ID `PlaceableProp` / `Default__Tile_<name>_C`. The unused ones have no "DEPRECATED" name and most are still enabled, so only their switched-off recipes show that they are unused. Three can be reused safely. The others (bombs, the boat, `Tile_DwellingHub`) use actors with code of their own.
 - The owner closes the game with End Task, which skips the save on exit. Anything placed since the last autosave is then gone, and that isn't a mod bug. For a save test, ask for a normal exit from the menu.
 - `tools/BuildingProbe` and the CampFurniture example both use `Tile_BirdsNest`. Never enable them together.
+- A guest's gnome is in the world, and the HUD accepts notifications, while the creation screen still covers both. HUD notifications have one line and cut off long text.
 - UE4SS can return an array as a Lua table or as an array object. Handle both.
 - `FindAllOf` took about 23 ms. Don't call it from a timer.
 

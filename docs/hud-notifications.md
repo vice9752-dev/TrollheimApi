@@ -15,7 +15,7 @@ local ok, reason = api.hud.notify("Camp Journal", "Your camp checkpoint has been
 if not ok then print("[CampJournal] " .. reason .. "\n") end
 ```
 
-The call returns `true` when it submits the notification, or `nil, reason` when it cannot. Without an active gameplay HUD, including at the title screen or during travel, there is no pending message to appear in the next world. Native queue order and HUD visibility determine when the player sees an accepted message. Supply plain UTF-8 text, including a nonempty title and body. The API accepts up to 4,096 UTF-8 bytes total.
+The call returns `true` when it submits the notification, or `nil, reason` when it cannot. Without an active gameplay HUD, including at the title screen or during travel, there is no pending message to appear in the next world. Native queue order and HUD visibility determine when the player sees an accepted message. Supply plain UTF-8 text, including a nonempty title and body. The API accepts up to 4,096 UTF-8 bytes total. The game shows the message on one line and cuts off long ones, so keep it under about 50 characters.
 
 ## C++
 

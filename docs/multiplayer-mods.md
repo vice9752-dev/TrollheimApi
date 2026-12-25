@@ -48,7 +48,7 @@ The declaration lasts until TrollheimRuntime unloads.
 
 ## What players see
 
-A guest with differences gets a HUD notification after their gnome appears. **Settings > Mods** lists each one at the top, followed by **Stay** and **Leave**. Leave asks for a second press. Staying hides the list until something changes or the guest joins another game.
+A guest with differences gets a short HUD notification a few seconds after their gnome appears. A new guest sees it after creating their gnome. **Settings > Mods** lists each one at the top, followed by **Stay** and **Leave**. Leave asks for a second press. Staying hides the list until something changes or the guest joins another game.
 
 Both the host and the guest need this version of the runtime. A guest without it isn't told anything. If the host doesn't have it, the guest sees no warning because there is no list to compare.
 
