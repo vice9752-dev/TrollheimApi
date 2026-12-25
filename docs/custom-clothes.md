@@ -17,7 +17,7 @@ scope:defer(api.items.add({
 
 If the model can't be loaded, the item keeps the copied look and `UE4SS.log` gives the reason.
 
-**Tested so far:** a plain tunic made this way loaded in the game and bent with a gnome that walked, crouched and raised its arms. It was put on by a test tool. The `garment` option hasn't been tried in the game yet, and neither has multiplayer.
+**Tested so far:** a plain tunic made this way loaded in the game and bent with a gnome that walked, crouched and raised its arms. The Camp Smock, added with `garment`, was worn in the game with its own shape and pictures. Its first version could be seen through from the inside and hair poked through it. Both are changed since, and the new version hasn't been worn yet. Multiplayer hasn't been tried.
 
 ## Install the files
 
@@ -53,8 +53,9 @@ Your mod folder doesn't load them by itself. The files of the example are in `De
 ## Make the model
 
 - Build the garment around the gnome's rest pose. [gnome_pose.json](../Developer/design/unreal/gnome_pose.json) has the place (in centimeters) and rotation of the 22 bones that clothes need most. Keep their names and parents, and don't add bones of your own.
-- To see the body, copy `tools/BodyProbe` to the game's `Mods` folder and press F6 in a world. It writes the points of the body to a text file. These come from the game's own model, so don't share them.
-- Leave at least 1 cm between the garment and the body.
+- To see the body, copy `tools/BodyProbe` to the game's `Mods` folder and press F6 in a world. It writes the points of the body, head and hair to text files. These come from the game's own model, so don't share them.
+- Leave about 1 cm between the garment and the body. Much more, and braids and beards poke through the chest and back, because they lie close to the body.
+- Give the garment an inside. The game only draws the front of a surface, so without one, people see straight through it from below or into the collar.
 - Export a GLB with one mesh and at most four bones for each point.
 - Add three pictures next to it: `name_C.png` for the color, `name_N.png` for the relief and `name_ORM.png` with shade, roughness and metal in red, green and blue.
 

@@ -1,9 +1,9 @@
 """Makes the Camp Smock, a garment with bones that bends with the gnome, with its pictures.
 
-    blender -b --factory-startup --python-exit-code 1 --python smock.py -- BODY.txt OUTPUT
+    blender -b --factory-startup --python-exit-code 1 --python smock.py -- BODY.txt HEAD.txt OUTPUT
 
-BODY.txt holds the points of the gnome's body, one "x y z" per line. tools/BodyProbe writes it. The smock
-is pushed out until it clears them. The bones come from gnome_pose.json, the gnome's rest pose as
+BODY.txt and HEAD.txt hold the points of the gnome's body and head, one "x y z" per line. tools/BodyProbe
+writes them. The smock is fitted to the body, and its collar to the neck, which belongs to the head. The bones come from gnome_pose.json, the gnome's rest pose as
 tools/ClothProbe measured it. OUTPUT gets smock.glb, smock_C.png, smock_N.png, smock_ORM.png and an icon.
 import_garment.py takes it from there.
 """
@@ -19,7 +19,7 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.kdtree import KDTree
 
-BODY, OUT = Path(sys.argv[sys.argv.index("--") + 1]), Path(sys.argv[sys.argv.index("--") + 2])
+BODY, HEAD, OUT = (Path(path) for path in sys.argv[sys.argv.index("--") + 1:][:3])
 POSE = json.loads((Path(__file__).parent / "gnome_pose.json").read_text())
 NAMES = list(POSE)
 SIZE = 1024
@@ -42,7 +42,11 @@ def bone(name):
     return flip(POSE[name]["place"])
 
 
-body = [flip([float(n) for n in line.split()]) for line in BODY.read_text().splitlines()]
+def points(path):
+    return [flip([float(n) for n in line.split()]) for line in path.read_text().splitlines()]
+
+
+body = points(BODY) + [point for point in points(HEAD) if point.z < 84 and point.y > -7]
 near = KDTree(len(body))
 for index, point in enumerate(body):
     near.insert(point, index)
@@ -66,8 +70,8 @@ def wool():
     bm = bmesh.new()
     # Height, middle (front is negative), half width and half depth.
     shape = [(22, -0.6, 19.0, 16.0), (30, -0.6, 17.4, 14.6), (38, -0.4, 15.2, 13.0), (45, -0.2, 13.4, 11.9), (50, -0.3, 12.2, 11.0),
-             (55, 0.2, 12.2, 11.2), (61, 0.9, 13.0, 11.4), (67, 1.5, 13.6, 11.2), (72, 1.8, 13.0, 10.2), (76, 2.0, 10.8, 8.4),
-             (80, 1.0, 8.6, 7.4), (86, -0.6, 8.2, 7.2)]
+             (55, 0.2, 12.2, 11.2), (61, 0.9, 13.0, 11.4), (67, 1.5, 13.6, 11.2), (72, 1.8, 13.0, 10.2), (76, 1.4, 9.4, 7.4),
+             (80, -0.1, 6.7, 5.7), (86, -1.6, 6.3, 5.5)]
     loft(bm, [(Vector((0, y, z)), Vector((1, 0, 0)), Vector((0, 1, 0)), width, depth) for z, y, width, depth in shape])
     for side in "lr":
         neck, shoulder, elbow, hand = (bone(f"{name}_{side}") for name in ("clavicle", "upperarm", "lowerarm", "hand"))
@@ -118,6 +122,25 @@ def clear(bm, verts, gap):
             vert.co += vert.normal * (gap - outward) * 0.6
 
 
+def snug(bm, gap):
+    """Pulls the chest, back and neck in, so braids and beards lie on the wool instead of in it."""
+    chosen = {}
+    for vert in bm.verts:
+        share = min(max((vert.co.z - 53) / 8, 0), 1) * min(max((11.5 - abs(vert.co.x)) / 3.5, 0), 1)
+        share *= min(max((81 - vert.co.z) / 5, 0), 1)
+        if share:
+            chosen[vert] = share
+    for _ in range(14):
+        for vert, share in chosen.items():
+            place, _, _ = near.find(vert.co)
+            outward = (vert.co - place).dot(vert.normal)
+            if outward > gap:
+                vert.co -= vert.normal * min(outward - gap, 1.2) * 0.35 * share
+        relax(bm, chosen, 1, 0.35)
+        bm.normal_update()
+    clear(bm, chosen, gap)
+
+
 ARMS = {side: tuple(bone(f"{name}_{side}") for name in ("upperarm", "lowerarm", "hand")) for side in "lr"}
 
 
@@ -127,7 +150,7 @@ def cut(bm):
         geometry = list({vert for face in faces for vert in face.verts} | {edge for face in faces for edge in face.edges}) + faces
         bmesh.ops.bisect_plane(bm, geom=geometry, plane_co=at, plane_no=normal, clear_outer=True)
 
-    slice_off(Vector((0, 0.5, 80.6)), Vector((0, -0.38, 1)).normalized(), lambda c: abs(c.x) < 12 and c.z > 70)
+    slice_off(Vector((0, 0.5, 78.2)), Vector((0, -0.1, 1)).normalized(), lambda c: abs(c.x) < 12 and c.z > 70)
     for _, elbow, hand in ARMS.values():
         along = (hand - elbow).normalized()
         slice_off(elbow.lerp(hand, 0.62), along, lambda c: c.x * elbow.x > 0 and (c - elbow).cross(along).length < 12 and (c - elbow).dot(along) > 2
@@ -253,6 +276,8 @@ def build():
     bm.normal_update()
     clear(bm, bm.verts, 1.5)
     relax(bm, bm.verts, 3)
+    bm.normal_update()
+    snug(bm, 1.0)
     # Folds in the skirt, deeper toward the hem, and creases at the elbows.
     for vert in bm.verts:
         drop = min(max((49 - vert.co.z) / 18, 0), 1) if abs(vert.co.x) < 18.5 else 0
@@ -275,35 +300,13 @@ def build():
     bm.normal_update()
     for face in bm.faces:
         face.smooth = True
-    outer = list(bm.faces)
     tree = BVHTree.FromBMesh(bm)
     lines = [[vert.co.copy() for vert in ring] for ring in pieces]
 
-    # The inside, only as deep as someone can look into it.
-    edges = KDTree(sum(len(line) for line in lines))
-    for index, point in enumerate(point for line in lines for point in line):
-        edges.insert(point, index)
-    edges.balance()
-
-    def seen(face):
-        middle = face.calc_center_median()
-        point, _, away = edges.find(middle)
-        # The cuffs hang next to the waist, which has no opening of its own.
-        return away < 8 and (abs(point.x) < 17 or point.z < 40 or abs(middle.x) > 16.5)
-
-    inside = [face for face in outer if seen(face)]
-    copies = {}
-    for face in inside:
-        for vert in face.verts:
-            if vert not in copies:
-                copies[vert] = bm.verts.new(vert.co - vert.normal * 0.45)
-    for face in inside:
-        made = bm.faces.new([copies[vert] for vert in reversed(face.verts)])
-        made.smooth, made[layer] = True, MAIN
     for line in lines:
         high = sum((point.z for point in line), 0) / len(line)
         wide = abs(sum((point.x for point in line), 0) / len(line)) > 10
-        size, count = (0.95, 40) if wide else (1.6, 56) if high > 60 else (0.6, 96)
+        size, count = (0.95, 40) if wide else (1.0, 56) if high > 60 else (0.6, 96)
         tube(bm, soften(even(line, count), 4), size, TRIM, 8)
     # Two strands around the waist, and their ends at the front.
     waist = around(tree, 49.5, 0.55)
@@ -333,7 +336,7 @@ def build():
     bm.normal_update()
     bm.to_mesh(thing.data)
     bm.free()
-    return thing, len(outer)
+    return thing
 
 
 def segments():
@@ -590,6 +593,30 @@ def paint(place, kind, shade):
     return color, height, rough
 
 
+def line(thing, amount):
+    """Gives the wool an inside, since the game only draws the front of a surface. It shares the picture of the
+    outside, so it has to come after the pictures. Returns how much each point follows each bone."""
+    bm = bmesh.new()
+    bm.from_mesh(thing.data)
+    layer, uv = bm.faces.layers.float["part"], bm.loops.layers.uv.active
+    bm.verts.index_update()
+    bm.normal_update()
+    copies, rows = {}, []
+    for face in [face for face in bm.faces if face[layer] == MAIN]:
+        for vert in face.verts:
+            if vert not in copies:
+                copies[vert] = bm.verts.new(vert.co - vert.normal * 0.4)
+                rows.append(vert.index)
+        made = bm.faces.new([copies[vert] for vert in reversed(face.verts)])
+        made.smooth, made[layer] = True, MAIN
+        places = {loop.vert: loop[uv].uv.copy() for loop in face.loops}
+        for vert, loop in zip(reversed(face.verts), made.loops):
+            loop[uv].uv = places[vert]
+    bm.to_mesh(thing.data)
+    bm.free()
+    return np.vstack((amount, amount[rows]))
+
+
 # The game's axes to glTF's: Y is up, and centimeters become meters. The smock itself is in Blender's.
 def matrix(name):
     x, y, z, w = POSE[name]["turn"]
@@ -706,11 +733,12 @@ def icon(thing):
 
 
 OUT.mkdir(parents=True, exist_ok=True)
-smock, _ = build()
+smock = build()
 unwrap(smock)
 names, amount = shares(smock)
 bake(smock)
+amount = line(smock, amount)
 export(smock, names, amount)
-gaps = [near.find(vert.co)[2] for vert in smock.data.vertices]
+gaps = [(near.find(vert.co)[2], tuple(round(n, 1) for n in vert.co)) for vert in smock.data.vertices]
 icon(smock)
-print(f"RESULT the closest point is {min(gaps):.2f} cm from the body")
+print(f"RESULT the closest point is {min(gaps)[0]:.2f} cm from the gnome, at {min(gaps)[1]}")
