@@ -14,7 +14,7 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | Recipes for existing items (`api.recipes`) | Verified in singleplayer: made by hand, one and two ingredients | Other stations, three or more ingredients, `unlock = "ingredients"`, multiplayer |
 | Multiplayer mod checks (`api.multiplayer`) | Tested offline | Everything that needs two players: the notice, Stay and Leave |
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart | Two mods competing for a slot in the game, multiplayer |
-| Item icons (`icon` in `api.items`) | Tested offline | The real game: whether a PNG loads and shows in crafting, the backpack and after a restart |
+| Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack | The crafting screen, multiplayer |
 | New tools, clothes and food | Planned | |
 | New buildings, hat and clothing shapes | Planned | |
 
@@ -72,12 +72,13 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 - **Items:** backpacks are saved by the full path of each item's Blueprint class, so a class made at runtime would have nothing to load from. The runtime rewrites unused items instead. Unused means switched off with a display name starting with "DEPRECATED". Recipes alone don't show it: `Item_Staff` only has a deprecated recipe, but gnomes in the world carry it.
 - `items_session.lua` has no timer of its own. `recipes_session.lua` calls it first, because recipes can use custom items.
 - To write an array of structs, copy an array of the right length from another asset, then change its entries in place. Building one from a Lua table is untested here.
-- **Icons:** `KismetRenderingLibrary:ImportFileAsTexture2D` is in the game's program but not in `reference.json`, which only covers the game's own modules. Loaded textures have no smaller versions, so keep icons near the size they are drawn at.
+- **Icons:** the game shows a PNG loaded at runtime once the item's icon field refers to it. `KismetRenderingLibrary:ImportFileAsTexture2D` is in the game's program but not in `reference.json`, which only covers the game's own modules. Loaded textures have no smaller versions, so keep icons near the size they are drawn at.
+- The CampItems picture comes from `Developer/design/leaf-bundle.figcraft`. Export it with `figcraft-cli export --scale 0.5 --out <png> <figcraft>`.
 - UE4SS can return an array as a Lua table or as an array object. Handle both.
 - `FindAllOf` took about 23 ms. Don't call it from a timer.
 
 ## Next
 
-1. Test item icons in the game with `Developer/examples/CampItems`. Its picture is made in FigCraft from `Developer/design/leaf-bundle.figcraft`: `figcraft-cli export --scale 0.5 --out <png> <figcraft>`.
-2. Run a two-player test of mod checks, colors and recipes.
+1. New buildings. Probe first how the game places, saves and reloads one, and whether an unused building can be rewritten like the items were.
+2. Run a two-player test of mod checks, colors, recipes and items.
 3. Build the C++ wrappers against the real UE4SS source.
