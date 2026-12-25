@@ -61,6 +61,8 @@ int32 USlotListCommandlet::Main(const FString& Params)
 	Options.bSerializeDependencies = Options.bSerializeSearchableNameDependencies = Options.bSerializeManageDependencies = false;
 	Options.bSerializePackageData = false;
 	FArrayWriter Writer;
+	// A finished game can't read the editor's extra fields, and crashes at the start if they are there.
+	Writer.SetFilterEditorOnly(true);
 	bOk = bOk && Count > 0 && List.Save(Writer, Options) && FFileHelper::SaveArrayToFile(Writer, *Out);
 	UE_LOG(LogTemp, Display, TEXT("RESULT %d entries, %lld bytes, %s"), Count, Writer.TotalSize(), bOk ? TEXT("written") : TEXT("failed"));
 	return bOk ? 0 : 1;
