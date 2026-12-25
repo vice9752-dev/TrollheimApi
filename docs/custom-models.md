@@ -23,7 +23,7 @@ scope:defer(api.buildings.add({
 
 Everything except the look still comes from the building or hat in `like`. If the model can't be loaded, the copied look stays and `UE4SS.log` gives the reason.
 
-In the game, a hat with its own model sat right on a gnome's head, and a stool with its own model could be placed and sat on. Multiplayer hasn't been tested. Everyone in a lobby needs your mod to see its models.
+In the game, a hat with its own model sat right on a gnome's head and showed its model when it was dropped. A stool with its own model could be placed and sat on. Multiplayer hasn't been tested. Everyone in a lobby needs your mod to see its models.
 
 ## Make the file
 
@@ -48,13 +48,15 @@ Restart the game after you change the file.
 
 So leave the origin where it is and build the hat around it. An opening about 19 cm wide, 7 cm up and 1.6 cm to the front fits the gnome we tried. The hat moves with the head and doesn't bend like cloth. Other clothes can't have their own model yet.
 
+A dropped hat lies on its lowest point. This only works if you applied its location, rotation and scale.
+
 `color` doesn't change a hat that has its own model.
 
 ## Buildings
 
-Give the model about the same size as the building you copy, with its origin at the same place. Snapping, sitting and the space it takes up are copied and don't follow your model. For a seat, the height matters most. On our first stool, which was 4 cm too low, the gnome sat in the air.
+Give the model about the same size as the building you copy, with its origin at the same place. Snapping, sitting, the space it takes up and the solid shape that gnomes bump into are copied and don't follow your model. If two of your buildings use the same model file, they also share one solid shape. For a seat, the height matters most. On our first stool, which was 4 cm too low, the gnome sat in the air.
 
-To see the sizes, copy `tools/ModelSizes` to the game's `Mods` folder and start the game. After a few seconds, `model-sizes.txt` in that folder lists the size and the lowest corner of every building players can make. Remove the tool afterwards.
+To see the sizes, copy `tools/ModelSizes` to the game's `Mods` folder and start the game. After a few seconds, `model-sizes.txt` in that folder lists the size, the lowest corner and the number of solid shapes of every building players can make. Gnomes walk through a building that has 0 solid shapes. Remove the tool afterwards.
 
 ## Examples
 

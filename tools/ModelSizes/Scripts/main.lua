@@ -7,8 +7,11 @@ local folder = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/
 local function sizeOf(mesh)
     local box = mesh:GetBoundingBox()
     local low, high = box.Min, box.Max
-    return ("%.1f x %.1f x %.1f, from %.1f %.1f %.1f, %d triangles"):format(high.X - low.X, high.Y - low.Y, high.Z - low.Z,
-        low.X, low.Y, low.Z, mesh:GetNumTriangles(0))
+    local setup = live(mesh.BodySetup)
+    local shapes = setup and setup.AggGeom
+    local solid = shapes and #shapes.BoxElems + #shapes.ConvexElems + #shapes.SphereElems + #shapes.SphylElems or 0
+    return ("%.1f x %.1f x %.1f, from %.1f %.1f %.1f, %d triangles, %d solid shapes"):format(high.X - low.X, high.Y - low.Y, high.Z - low.Z,
+        low.X, low.Y, low.Z, mesh:GetNumTriangles(0), solid)
 end
 
 local function write()

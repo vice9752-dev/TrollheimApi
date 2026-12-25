@@ -416,6 +416,12 @@ models.load = function(_, mods, value)
     if badModel == "file" then return nil, "the model is odd" end
     return {mesh=mesh, reference=kismet:Conv_ObjectToSoftObjectReference(mesh)}
 end
+local loadLying, ground = models.lying, object(nil, "Ground")
+models.lying = function(_, _, value)
+    assert(value.model == "models/hat.glb")
+    if badModel == "lying" then return nil, "the model is not applied" end
+    return kismet:Conv_ObjectToSoftObjectReference(ground)
+end
 local gameShape = object(nil, "Shape")
 hatShapes.place = function(_, value, original, model)
     assert(value.id == "Cap" and original == gameShape and model.mesh == mesh)
@@ -437,10 +443,14 @@ local function hatParts(model)
     return list[3], list[4], list[5].Default.Visual
 end
 local wornPart, worldPart, look = hatParts("models/hat.glb")
-assert(wornPart.CustomizationMesh == "own shape" and worldPart.Mesh:GetWeakPtr():Get() == mesh
+assert(wornPart.CustomizationMesh == "own shape" and worldPart.Mesh:GetWeakPtr():Get() == ground
     and worldPart.OverrideMaterial:GetWeakPtr():Get() == felt, table.concat(printed))
-assert(look ~= gameLook and look.Mesh:GetWeakPtr():Get() == mesh and look.OverrideMaterial:GetWeakPtr():Get() == felt
+assert(look ~= gameLook and look.Mesh:GetWeakPtr():Get() == ground and look.OverrideMaterial:GetWeakPtr():Get() == felt
     and gameLook.Mesh == "game bundle" and gameLook.OverrideMaterial == "game paint", "the game's hat changed too")
+badModel = "lying"
+wornPart, worldPart, look = hatParts("models/hat.glb")
+assert(look.Mesh:GetWeakPtr():Get() == mesh and logged("item camp/cap dropped look: the model is not applied"), "a dropped hat lost its model")
+badModel = nil
 -- A look of another kind stays, and the hat still works.
 felthat:GetCDO().Fragments.list[5].Default.Visual = part("ItemVisualRepresentation_Empty", {})
 wornPart, worldPart, look = hatParts("models/hat.glb")
@@ -453,7 +463,7 @@ for problem, why in pairs({file="the model is odd", shape="the hat is not in the
     assert(look == gameLook and wornPart.CustomizationMesh:GetWeakPtr():Get() == gameShape and worldPart.Mesh == "game model"
         and worldPart.OverrideMaterial == "game paint" and logged("item camp/cap model: " .. why), "a bad model cost the hat its look")
 end
-models.load, hatShapes.place = loadModel, placeHat
+models.load, models.lying, hatShapes.place = loadModel, loadLying, placeHat
 items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"}))(); tick()
 
 -- A saved item whose mod is gone becomes something players can drop, even when no mod adds items.

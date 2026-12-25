@@ -194,6 +194,7 @@ local kismet = object("/Script/Engine.Default__KismetSystemLibrary", "Kismet")
 function kismet:Conv_ObjectToSoftObjectReference(value)
     return {GetWeakPtr=function() return {Get=function() return value end} end}
 end
+function kismet:LoadAsset_Blocking(reference) return reference:GetWeakPtr():Get() end
 local kept, manager = {}, object(nil, "Manager")
 function manager:AddLoadedAsset(value) kept[value] = true end
 function FindFirstOf() return manager end
@@ -316,14 +317,16 @@ assert(#bench.ArtMeshOverrides == 0, "kept the other look of an earlier copy")
 
 -- A model of its own replaces the main one, and the extra pieces and the look on walls go.
 local importModel, wanted = package.loaded["TrollheimAPI.asset_models"], nil
-local loadModel = importModel.load
+local loadModel, ownMesh = importModel.load, object(nil, "OwnMesh", {BodySetup=object(nil, "Hollow")})
 importModel.load = function(_, mods, building)
     if not building.model then return nil end
     wanted = mods .. building.mod .. "/" .. building.model
     if building.model == "bad.glb" then return nil, "the model is odd" end
-    return {reference="own model"}
+    return {reference="own model", mesh=ownMesh}
 end
-local original = {MainMesh="game model", ArtMeshes=array({{MeshAsset="piece"}}), SnapSockets="sockets"}
+local gameShape = object(nil, "GameShape")
+local gameMesh = {GetWeakPtr=function() return {Get=function() return object(nil, "GameMesh", {BodySetup=gameShape}) end} end}
+local original = {MainMesh=gameMesh, ArtMeshes=array({{MeshAsset="piece"}}), SnapSockets="sockets"}
 local benchData = getmetatable(paths["/R.Recipe_Bench"].OutPutItem:GetCDO())
 -- Unreal copies structs on assignment.
 local function structs(class)
@@ -346,10 +349,15 @@ end
 local own = modeled("models/bench.glb")
 assert(wanted:find("/Mods/Other/models/bench.glb", 1, true) and own.StructureData.MainMesh == "own model" and own.StructureData.SnapSockets == "sockets")
 assert(#own.StructureData.ArtMeshes == 0 and #own.ArtMeshOverrides == 0 and #own.Fragments == 3)
-assert(original.MainMesh == "game model" and #original.ArtMeshes == 1, "changed the copied building")
+assert(ownMesh.BodySetup == gameShape, "gnomes would walk through it")
+assert(original.MainMesh == gameMesh and #original.ArtMeshes == 1, "changed the copied building")
 own = modeled("bad.glb")
-assert(own.StructureData.MainMesh == "game model" and #own.StructureData.ArtMeshes == 1 and #own.ArtMeshOverrides == 1
+assert(own.StructureData.MainMesh == gameMesh and #own.StructureData.ArtMeshes == 1 and #own.ArtMeshOverrides == 1
     and logged("building other/b1 model: the model is odd"), "a bad model cost the building its look")
+gameShape = nil
+own = modeled("models/bench.glb")
+assert(own.StructureData.MainMesh == "own model" and logged("building other/b1 solid shape: ")
+    and logged("the copied building has no solid shape"), "a building without a solid shape lost its model")
 importModel.load = loadModel
 buildings.add({mod="Other", id="B1", name="Other 1", like="Tile_Long"}); tick()
 

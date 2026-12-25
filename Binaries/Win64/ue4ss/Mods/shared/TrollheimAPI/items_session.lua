@@ -88,6 +88,7 @@ local function shape(manager, item, donor)
         model.shape = hats.place(manager, item, original, model)
         local paint = live(model.mesh:GetMaterial(0))
         model.paint = paint and parts.reference(paint)
+        model.lying, model.problem = models.lying(manager, kinds.item.slots.mods, item)
         return model
     end)
     if ok then return result end
@@ -101,20 +102,17 @@ local function sizeOf(donor)
 end
 
 -- Makes a dropped hat show its own model. The part refers to an object with the model in it, which the
--- copied part may share with the game's hat, so this gives it one of its own.
+-- copied part may share with the game's hat, so this gives it one of its own. The part's Overrides hide
+-- the item while it is worn, so they stay.
 local function dropped(part, model)
-    local function own(look)
-        local visual = live(look.Visual)
-        local kind = parts.kind(visual)
-        assert(kind == "ItemVisualRepresentation_Mesh_StaticMesh", "a dropped one keeps the copied look, which is " .. kind)
-        visual = parts.clone(visual, part)
-        visual.Mesh = model.reference
-        if model.paint then visual.OverrideMaterial = model.paint end
-        look.Visual = visual
-        assert(look.Visual:GetAddress() == visual:GetAddress(), "the look of a dropped one was not saved")
-    end
-    own(part.Default)
-    part.Overrides:ForEach(function(_, value) own(value:get().Visual) end)
+    local visual = live(part.Default.Visual)
+    local kind = parts.kind(visual)
+    assert(kind == "ItemVisualRepresentation_Mesh_StaticMesh", "a dropped one keeps the copied look, which is " .. kind)
+    visual = parts.clone(visual, part)
+    visual.Mesh = model.lying or model.reference
+    if model.paint then visual.OverrideMaterial = model.paint end
+    part.Default.Visual = visual
+    assert(part.Default.Visual:GetAddress() == visual:GetAddress(), "the look of a dropped one was not saved")
 end
 
 local function write(target, item, donor, size, icon, color, model)
@@ -123,10 +121,10 @@ local function write(target, item, donor, size, icon, color, model)
         if model and kind == wornPart then part.CustomizationMesh = model.shape end
         if model and kind == visualPart then
             local ok, why = pcall(dropped, part, model)
-            model.problem = not ok and why or nil
+            if not ok then model.problem = why end
         end
         if model and kind == worldPart then
-            part.Mesh = model.reference
+            part.Mesh = model.lying or model.reference
             if model.paint then part.OverrideMaterial = model.paint end
         end
         if kind ~= dataPart then return end

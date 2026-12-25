@@ -56,6 +56,15 @@ local function variants()
     return used
 end
 
+-- The importer gives models no solid shape, so gnomes would walk through them. Use the copied building's.
+local function solid(model, donor)
+    local kismet = assert(live(StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")))
+    local original = assert(live(kismet:LoadAsset_Blocking(donor.StructureData.MainMesh)), "the copied building has no main model")
+    local shape = assert(live(original.BodySetup), "the copied building has no solid shape")
+    model.mesh.BodySetup = shape
+    assert(model.mesh.BodySetup:GetAddress() == shape:GetAddress(), "the solid shape was not saved")
+end
+
 local function write(target, building, donor, kind, icon, model)
     parts.copy(target, donor, icon)
     for _, field in ipairs(copied) do target[field] = donor[field] end
@@ -132,6 +141,9 @@ return function(api, game, manager, report)
                 report(entry.key .. " icon", why)
                 local model, problem = models.load(manager, slots.mods, entry.building)
                 report(entry.key .. " model", problem)
+                local ok, why = true, nil
+                if model then ok, why = pcall(solid, model, entry.donor) end
+                report(entry.key .. " solid shape", not ok and why or nil)
                 write(class:GetCDO(), entry.building, entry.donor, entry.kind, icon, model)
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 placed[entry.key] = class

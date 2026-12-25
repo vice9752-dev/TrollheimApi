@@ -76,7 +76,7 @@ local function world()
             local mesh = live(component) and live(component.StaticMesh)
             local owner = mesh and live(component:GetOwner())
             local name = mesh and parts.short(mesh)
-            if owner and (name == "SM_Clothes_Dropped" or name:lower():find("toadstool%-hat")) then
+            if owner and (name == "SM_Clothes_Dropped" or name:find("toadstool%-hat") or name:find("dropped%-model")) then
                 local spot = component:K2_GetComponentLocation()
                 log("  %s on %s at %.0f %.0f %.0f, visible %s, physics %s, collision %s, material %s", name, owner:GetFullName(),
                     spot.X, spot.Y, spot.Z, tostring(component:IsVisible()), tostring(component:IsSimulatingPhysics(FName("None"))),

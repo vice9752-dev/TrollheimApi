@@ -61,6 +61,23 @@ for _, path in ipairs({"CampClothes/models/toadstool-hat.glb", "CampFurniture/mo
     file:close()
 end
 
+-- A copy for the ground. Two parts share their points, and other data lies between the points.
+local function points(changes)
+    local data = ("<fffffffff"):pack(1, 0.25, 2, 9, 9, 9, 1, 0.5, 2) .. ("<fff"):pack(7, 7, 7)
+    local file = glb({accessors={{count=2, componentType=5126, bufferView=0}, {count=3}}, bufferViews={{byteStride=24}},
+        meshes={{primitives={{attributes={POSITION=0}, indices=1}, {attributes={POSITION=0}, indices=1}}}}, nodes={changes or {mesh=0}}})
+    file = file .. ("<I4"):pack(#data) .. "BIN\0" .. data
+    return file:sub(1, 8) .. ("<I4"):pack(#file) .. file:sub(13), #file - #data
+end
+local original, first = points()
+local lowered = models.lower(original)
+models.check(lowered)
+local values = {("<ffffffffffff"):unpack(lowered, first + 1)}
+for i, value in ipairs({1, -0.01, 2, 9, 9, 9, 1, 0.24, 2, 7, 7, 7}) do assert(math.abs(values[i] - value) < 1e-6, i .. ": " .. values[i]) end
+assert(lowered:sub(1, first) == original:sub(1, first) and #lowered == #original)
+local ok, reason = pcall(models.lower, (points({mesh=0, scale={2, 2, 2}})))
+assert(not ok and tostring(reason):find("not applied", 1, true))
+
 -- Loading
 local meshes, given = {}, {}
 function FindAllOf(name) return name == "StaticMesh" and meshes or {} end
@@ -90,6 +107,23 @@ model, why = models.load(manager, folder, {mod="CampClothes", model="models/none
 assert(not model and why:find("none.glb", 1, true) and #given == 2)
 assert(select("#", models.load(manager, folder, {mod="CampClothes"})) == 1, "complained about an item without a model")
 model = models.load(manager, folder, item)
+
+-- The copy for the ground is written next to the slot files and removed again.
+local open, remove, copies, removed = io.open, os.remove, {}, 0
+io.open = function(path, mode)
+    if mode ~= "wb" then return open(path, mode) end
+    return {write=function(_, data) copies[path] = data end, close=function() end}
+end
+os.remove = function(path) assert(copies[path]); removed = removed + 1 end
+local lying = assert(models.lying(manager, folder, item)):GetWeakPtr():Get()
+local copy = folder .. "TrollheimRuntime/dropped-model.glb"
+assert(lying ~= model.mesh and kept[lying] and given[3] == copy and removed == 1)
+models.check(copies[copy])
+assert(models.lying(manager, folder, item):GetWeakPtr():Get() == lying and #given == 3, "made the same copy twice")
+importer.fails = true
+local missing, why2 = models.lying(manager, folder, {mod="CampFurniture", model="models/toadstool-stool.glb"})
+assert(not missing and why2 == "the game could not read the model" and removed == 2, "left the copy behind")
+importer.fails, io.open, os.remove = false, open, remove
 
 -- Hats
 local created
