@@ -17,7 +17,7 @@ scope:defer(api.items.add({
 
 If the model can't be loaded, the item keeps the copied look and `UE4SS.log` gives the reason.
 
-**Tested so far:** a plain tunic made this way loaded in the game and bent with a gnome that walked, crouched and raised its arms. The Camp Smock, added with `garment`, was worn in the game with its own shape and pictures. Hair lies on top of it, it has an inside, and it was still in the backpack after a full restart. Skin came through its chest and back when the gnome stood idle, and later behind the armpits while running. A thin inner layer fixed that. The legs still came through the skirt while running, so it lifts with the thighs now. That version hasn't been worn yet. Multiplayer hasn't been tried.
+**Tested so far:** a plain tunic made this way loaded in the game and bent with a gnome that walked, crouched and raised its arms. The Camp Smock, added with `garment`, was worn in the game with its own shape and pictures. Hair lies on top of it, it has an inside, and it was still in the backpack after a full restart. Skin came through its chest and back when the gnome stood idle, and later behind the armpits while running. A thin inner layer fixed that. The legs came through the skirt while running, until it lifted with the thighs. Both fixes were confirmed in the game. Multiplayer hasn't been tried.
 
 ## Install the files
 
