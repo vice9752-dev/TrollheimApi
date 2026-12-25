@@ -58,13 +58,18 @@ function parts.icon(manager, mods, item)
     return nil, result
 end
 
+-- Returns a copy of a game object that belongs to outer.
+function parts.clone(object, outer)
+    copies = copies + 1
+    return assert(live(StaticConstructObject(object:GetClass(), outer,
+        FName(("TrollheimAPI_%d_%d"):format(os.time(), copies)), 0, 0, false, false, object)), "a part was not copied")
+end
+
 -- Gives target its own copies of the donor's parts. edit(kind, part) can change each copy first.
 function parts.copy(target, donor, icon, edit)
     local made = {}
     for i, part in ipairs(parts.list(donor)) do
-        copies = copies + 1
-        made[i] = assert(live(StaticConstructObject(part:GetClass(), target,
-            FName(("TrollheimAPI_%d_%d"):format(os.time(), copies)), 0, 0, false, false, part)), "a part was not copied")
+        made[i] = parts.clone(part, target)
         local kind = parts.kind(part)
         if icon and kind == lookPart then made[i].Icon = icon end
         if edit then edit(kind, made[i]) end

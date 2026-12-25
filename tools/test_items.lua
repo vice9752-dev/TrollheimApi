@@ -80,6 +80,7 @@ function StaticConstructObject(class, _, name, _, _, _, _, template)
         ItemSize=template.ItemSize and {X=template.ItemSize.X, Y=template.ItemSize.Y},
         CustomizationSlot=template.CustomizationSlot, CustomizationParameters=template.CustomizationParameters,
         CustomizationMesh=template.CustomizationMesh, Mesh=template.Mesh, OverrideMaterial=template.OverrideMaterial,
+        Default=template.Default and {Visual=template.Default.Visual}, Overrides=template.Overrides,
         VectorParameters=template.VectorParameters and colorMap(template.VectorParameters)})
     function value:GetClass() return class end
     return value
@@ -90,6 +91,7 @@ local function item(path, name, options)
         part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30, ItemSize=options.size or {X=2, Y=1}})}
     if options.extra then list[3] = part(options.extra, options.fields) end
     if options.world then list[4] = part("OL_InventoryFragment_WorldSettings", {Mesh="game model", OverrideMaterial="game paint"}) end
+    if options.visual then list[5] = part("InventoryFragment_VisualRepresentation", {Default={Visual=options.visual}, Overrides=array({})}) end
     local defaults = record({DisplayName=FText(options.title or name), Description=FText("d"),
         GameplayDescription=FText("g"), ItemTags=name, Fragments=array(list), bIsEnabled=not options.off}, object(nil, "Default__" .. name))
     local class = object(path, name .. "_C")
@@ -420,7 +422,9 @@ hatShapes.place = function(_, value, original, model)
     if badModel == "shape" then error("the hat is not in the list", 0) end
     return "own shape"
 end
-local felthat = item(nil, "Item_Felt", {extra="InventoryFragment_Customization", world=true, fields={CustomizationSlot={TagName=FName(tag)},
+local meshLook = "ItemVisualRepresentation_Mesh_StaticMesh"
+local gameLook = part(meshLook, {Mesh="game bundle", OverrideMaterial="game paint"})
+local felthat = item(nil, "Item_Felt", {extra="InventoryFragment_Customization", world=true, visual=gameLook, fields={CustomizationSlot={TagName=FName(tag)},
     CustomizationMesh=kismet:Conv_ObjectToSoftObjectReference(gameShape)}})
 gameRecipe("Recipe_Felt", true, leaf, felthat)
 gameRecipe("Recipe_Shirt", true, leaf, item(nil, "Item_Shirt", {extra="InventoryFragment_Customization",
@@ -430,15 +434,23 @@ rejected({model="models/hat.glb"}, "Item_Rope is not a hat")
 local function hatParts(model)
     items.add(base({id="Cap", name="Camp Cap", like="Item_Felt", model=model})); tick()
     local list = ghosts[assert(find("Camp Cap"), table.concat(printed))]:GetCDO().Fragments.list
-    return list[3], list[4]
+    return list[3], list[4], list[5].Default.Visual
 end
-local wornPart, worldPart = hatParts("models/hat.glb")
+local wornPart, worldPart, look = hatParts("models/hat.glb")
 assert(wornPart.CustomizationMesh == "own shape" and worldPart.Mesh:GetWeakPtr():Get() == mesh
     and worldPart.OverrideMaterial:GetWeakPtr():Get() == felt, table.concat(printed))
+assert(look ~= gameLook and look.Mesh:GetWeakPtr():Get() == mesh and look.OverrideMaterial:GetWeakPtr():Get() == felt
+    and gameLook.Mesh == "game bundle" and gameLook.OverrideMaterial == "game paint", "the game's hat changed too")
+-- A look of another kind stays, and the hat still works.
+felthat:GetCDO().Fragments.list[5].Default.Visual = part("ItemVisualRepresentation_Empty", {})
+wornPart, worldPart, look = hatParts("models/hat.glb")
+assert(wornPart.CustomizationMesh == "own shape" and look.Mesh == nil
+    and logged("item camp/cap dropped look: ") and logged("a dropped one keeps the copied look, which is ItemVisualRepresentation_Empty"), table.concat(printed))
+felthat:GetCDO().Fragments.list[5].Default.Visual = gameLook
 for problem, why in pairs({file="the model is odd", shape="the hat is not in the list"}) do
     badModel = problem
-    wornPart, worldPart = hatParts("models/hat.glb")
-    assert(wornPart.CustomizationMesh:GetWeakPtr():Get() == gameShape and worldPart.Mesh == "game model"
+    wornPart, worldPart, look = hatParts("models/hat.glb")
+    assert(look == gameLook and wornPart.CustomizationMesh:GetWeakPtr():Get() == gameShape and worldPart.Mesh == "game model"
         and worldPart.OverrideMaterial == "game paint" and logged("item camp/cap model: " .. why), "a bad model cost the hat its look")
 end
 models.load, hatShapes.place = loadModel, placeHat

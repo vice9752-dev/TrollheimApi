@@ -9,7 +9,7 @@ local models = require("TrollheimAPI.asset_models")
 local hats = require("TrollheimAPI.hats_session")
 local short = parts.short
 local dataPart, wornPart = "OL_ItemFragment_InventoryData", "InventoryFragment_Customization"
-local worldPart = "OL_InventoryFragment_WorldSettings"
+local worldPart, visualPart = "OL_InventoryFragment_WorldSettings", "InventoryFragment_VisualRepresentation"
 -- Materials and tools share the unused items. Foods have their own.
 local kinds = {
     item={slots=require("TrollheimAPI.item_slots"), leftover="Item_TwinedRope",
@@ -18,7 +18,7 @@ local kinds = {
         missing="the game has no unused food left"}
 }
 -- Copying these parts was tested in the game. Bows, instruments, stews and gliders have others.
-local common = {dataPart, parts.look, worldPart, "InventoryFragment_VisualRepresentation"}
+local common = {dataPart, parts.look, worldPart, visualPart}
 kinds.item.parts = {InventoryFragment_Abilities=true, InventoryFragment_CompatibleItem=true, InventoryFragment_CombatEffects=true,
     [wornPart]=true, InventoryFragment_EffectConfigurators=true}
 kinds.food.parts = {InventoryFragment_SimpleProcessing=true}
@@ -100,11 +100,31 @@ local function sizeOf(donor)
     end
 end
 
+-- Makes a dropped hat show its own model. The part refers to an object with the model in it, which the
+-- copied part may share with the game's hat, so this gives it one of its own.
+local function dropped(part, model)
+    local function own(look)
+        local visual = live(look.Visual)
+        local kind = parts.kind(visual)
+        assert(kind == "ItemVisualRepresentation_Mesh_StaticMesh", "a dropped one keeps the copied look, which is " .. kind)
+        visual = parts.clone(visual, part)
+        visual.Mesh = model.reference
+        if model.paint then visual.OverrideMaterial = model.paint end
+        look.Visual = visual
+        assert(look.Visual:GetAddress() == visual:GetAddress(), "the look of a dropped one was not saved")
+    end
+    own(part.Default)
+    part.Overrides:ForEach(function(_, value) own(value:get().Visual) end)
+end
+
 local function write(target, item, donor, size, icon, color, model)
     parts.copy(target, donor, icon, function(kind, part)
         if color and kind == wornPart then part.CustomizationParameters = color end
         if model and kind == wornPart then part.CustomizationMesh = model.shape end
-        -- A dropped hat lies in the world with these.
+        if model and kind == visualPart then
+            local ok, why = pcall(dropped, part, model)
+            model.problem = not ok and why or nil
+        end
         if model and kind == worldPart then
             part.Mesh = model.reference
             if model.paint then part.OverrideMaterial = model.paint end
@@ -229,6 +249,7 @@ function session.place(api, game, manager, report)
                 local model, problem = shape(manager, entry.item, entry.donor)
                 report(entry.key .. " model", problem)
                 write(class:GetCDO(), entry.item, entry.donor, entry.size, icon, dyed and color or nil, model)
+                report(entry.key .. " dropped look", model and model.problem)
                 if entry.kind == kinds.food then writeFood(class:GetCDO(), entry.item, entry.donor) end
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 class:GetCDO().bIsEnabled = true
