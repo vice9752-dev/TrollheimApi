@@ -176,7 +176,7 @@ local function rejected(changes, why)
     for _ in pairs(custom()) do count = count + 1 end
     assert(logged(why) and count == 1 and custom().Item_Cloak_C, why)
 end
-rejected({output="Item_Ghost"}, "no game recipe uses the item Item_Ghost")
+rejected({output="Item_Ghost"}, "the game has no usable item Item_Ghost")
 rejected({like="Recipe_None"}, "the game has no recipe Recipe_None")
 rejected({like="Recipe_Wall"}, "makes a building")
 rejected({inputs={Item_Leaf=1, Item_Moss=1, Item_Twig=1}}, "no game recipe has 3 inputs")

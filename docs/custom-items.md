@@ -38,7 +38,7 @@ ModRef.OnUnload = function() scope:close() end
 | `id` | Up to 32 letters and digits, starting with a letter. |
 | `name` | Up to 48 bytes. |
 | `description`, `flavor` | Optional text of up to 240 bytes each. The game shows the flavor in italics below the description. |
-| `like` | The game material, food or tool to copy. A game recipe must use or make it. |
+| `like` | The game material, food or tool to copy. |
 | `icon` | Optional PNG inside your mod folder. See [Icons](#icons). Defaults to the copied item's icon. |
 | `weight` | From 0 to 999. Defaults to the copied item's. |
 | `stack` | How many fit in one stack, from 1 to 999. Defaults to the copied item's. |
@@ -106,7 +106,7 @@ bundle.attach(name, main);
 
 ## Limits, saves and multiplayer
 
-Saves store an item as the path of a game asset, and mods can't add assets. Each custom item takes over one of 28 items that the developers switched off and marked as deprecated. All mods together share those 28 for materials and tools. Foods can only take over the five unused foods, so there is room for five custom foods.
+Saves store an item as the path of a game asset, and mods can't add assets. Each custom item takes over one of 28 items that the developers switched off and marked as deprecated. All mods together share those 28 for materials and tools. Foods can only take over the five unused foods, so there is room for five custom foods. A removed mod keeps its places, because saves may still hold its items.
 
 The runtime writes each choice to `item-slots.txt` or `food-slots.txt` in `Mods/TrollheimRuntime`, and an item keeps its asset from then on, even while its mod is uninstalled. **Keep both files when you update or reinstall the runtime.** Without them, items in a backpack could turn into other custom items. If one is damaged, the runtime adds no custom items until you fix it.
 

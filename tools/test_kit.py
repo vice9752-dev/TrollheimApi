@@ -19,7 +19,7 @@ def main():
     for fixture in sorted((ROOT / "tools").glob("test_*.lua")):
         print(fixture.name, flush=True)
         LuaRuntime(unpack_returned_tuples=True).eval("dofile")(fixture.relative_to(ROOT).as_posix())
-    for name, options in (("test_settings.py", []), ("test_menu.py", menu_args), ("test_reference.py", [])):
+    for name, options in (("test_settings.py", []), ("test_menu.py", menu_args), ("test_reference.py", []), ("test_game_items.py", [])):
         print(name, flush=True)
         subprocess.run([sys.executable, str(ROOT / "tools" / name), *options], check=True)
 

@@ -307,8 +307,22 @@ rejected({like="Item_Bow"}, "Item_Bow cannot be copied yet, because it has Inven
 rejected({like="Item_Stew"}, "because it has InventoryFragment_ReturnableVessel")
 rejected({like="Item_Hat"}, "Item_Hat cannot be copied yet")
 rejected({food={hunger=1}}, "Item_Rope is not a food")
-rejected({like="Item_ForestJam"}, "no game recipe uses the item Item_ForestJam")
-rejected({like="Item_Brick"}, "no game recipe uses the item Item_Brick")
+rejected({like="Item_ForestJam"}, "the game has no usable item Item_ForestJam")
+rejected({like="Item_Brick"}, "the game has no usable item Item_Brick")
+
+-- Foods cooked on a fire have no recipe. They can still be copied and used in recipes.
+files[foodSlots.path] = nil -- The foods above still hold all five slots.
+local grilled = "/Game/Data/Item/Grilled/Item_Blueberry_Grilled.Item_Blueberry_Grilled_C"
+rejected({like="Item_Blueberry_Grilled"}, "cannot load Item_Blueberry_Grilled")
+local berry = edible(item(grilled, "Item_Blueberry_Grilled", {parent=consumable, extra="InventoryFragment_SimpleProcessing"}), 1)
+local removeBerry = items.add(base({id="Berry", name="Camp Berry", like="Item_Blueberry_Grilled", food={hunger=7}}))
+local removeUse = recipes.add(recipe("UseBerry", "Camp/Berry", {Item_Blueberry_Grilled=1}))
+tick()
+local cooked = ghosts[assert(find("Camp Berry"), table.concat(printed))]
+assert(cooked:GetCDO().HungerBuff == 7 and makes(cooked).InputItems.list[1].ItemId == berry)
+removeUse(); removeBerry(); tick()
+local off = item("/Game/Data/Item/Grilled/Item_Hjortron_Grilled.Item_Hjortron_Grilled_C", "Item_Hjortron_Grilled", {off=true})
+rejected({like="Item_Hjortron_Grilled"}, "the game does not use Item_Hjortron_Grilled")
 
 -- Without a trustworthy file nothing is placed, so saved items cannot turn into others.
 local good = files[slots.path]

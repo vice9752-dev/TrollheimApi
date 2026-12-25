@@ -3,6 +3,7 @@
 local core = require("TrollheimAPI.core")
 local live = core.live
 local parts = require("TrollheimAPI.asset_parts")
+local gameItem = require("TrollheimAPI.game_items")
 local short = parts.short
 local dataPart = "OL_ItemFragment_InventoryData"
 -- Materials and tools share the unused items. Foods have their own.
@@ -30,8 +31,8 @@ local function unused(class, claimed, name)
     return claimed[name] or not defaults.bIsEnabled and defaults.DisplayName:ToString():find("^DEPRECATED") ~= nil
 end
 
-local function check(item, game)
-    local class = assert(game.items[item.like], "no game recipe uses the item " .. item.like)
+local function check(api, item, game)
+    local class = gameItem(api, game, item.like)
     local kind = assert(parents[short(class:GetSuperStruct())], item.like .. " cannot be copied yet")
     assert(kind == kinds.food or not item.food, item.like .. " is not a food")
     local found = false
@@ -92,7 +93,7 @@ return function(api, game, manager, report)
     table.sort(entries, function(a, b) return a.key < b.key end)
     for _, entry in ipairs(entries) do
         local ok, reason = pcall(function()
-            local donor, kind = check(entry.item, game)
+            local donor, kind = check(api, entry.item, game)
             entry.donor, entry.kind = donor, kind
             local name = saved[kind][entry.key]
             if name then

@@ -2,6 +2,7 @@
 -- custom recipe takes over a game recipe that the developers marked as deprecated and disabled.
 local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
+local gameItem = require("TrollheimAPI.game_items")
 local placeItems = require("TrollheimAPI.items_session")
 local placeBuildings = require("TrollheimAPI.buildings_session")
 local live = core.live
@@ -72,10 +73,10 @@ local function assign(list, pool)
     return result
 end
 
-local function resolve(game, custom, buildings, recipe)
+local function resolve(api, game, custom, buildings, recipe)
     local function item(name)
         if name:find("/", 1, true) then return assert(custom[name:lower()], "no mod added the item " .. name) end
-        return assert(game.items[name], "no game recipe uses the item " .. name)
+        return gameItem(api, game, name)
     end
     local building = buildings[recipe.output:lower()]
     local plan = {output=building or item(recipe.output), inputs={}}
@@ -157,7 +158,7 @@ return function(api)
         for _, entry in ipairs(entries) do
             local ok, reason = pcall(function()
                 local slot = assert(entry.slot and game.recipes[entry.slot], "the game has no unused recipe left")
-                local plan = resolve(game, custom, buildings, entry.recipe)
+                local plan = resolve(api, game, custom, buildings, entry.recipe)
                 plan.common, plan.plain = game.common.SpecialItems, game.plain.OtionalAdditionalOutputItems
                 claimed[entry.slot] = true
                 recipes._claim(claimed)
