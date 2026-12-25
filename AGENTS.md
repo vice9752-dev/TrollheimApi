@@ -16,7 +16,7 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart. With two players: a guest picked up one the host dropped | Two mods competing for a slot in the game |
 | Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack. A guest sees it too | The crafting screen |
 | New tools, clothes and food | Planned | |
-| New furniture (`api.buildings`) | Verified in singleplayer: listed in the building menu with its own icon, text and cost, placed and saved. With two players: the host's tables were still there after both rejoined. With `tools/BuildingProbe`, which uses the same method, a table was kept after a full restart and removing one gave the leaves back | A full restart after placing one through the API, the Pantry and ZiplinePole slots, a guest placing and removing one |
+| New furniture (`api.buildings`) | Verified in singleplayer: listed in the building menu with its own icon, text and cost, placed and saved. With two players: a guest saw the right model, placed one and removed one, and tables were still there after both rejoined. With `tools/BuildingProbe`, which uses the same method, a table was kept after a full restart and removing one gave the leaves back | A full restart after placing one through the API, the Pantry and ZiplinePole slots |
 | Walls, seats, stations and other buildings | Planned | |
 | New hat and clothing shapes | Planned | |
 
@@ -80,11 +80,12 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 - The owner closes the game with End Task, which skips the save on exit. Anything placed since the last autosave is then gone, and that isn't a mod bug. For a save test, ask for a normal exit from the menu.
 - `tools/BuildingProbe` and the CampFurniture example both use `Tile_BirdsNest`. Never enable them together.
 - A guest's gnome is in the world, and the HUD accepts notifications, while the creation screen still covers both. HUD notifications have one line and cut off long text.
+- A guest only has the buildings near them in memory, so counts from `FindAllOf` differ between the host and a guest.
 - UE4SS can return an array as a Lua table or as an array object. Handle both.
 - `FindAllOf` took about 23 ms. Don't call it from a timer.
 
 ## Next
 
 1. Finish checking `api.buildings` with the CampFurniture example: restart the game after placing a table.
-2. Run the two-player test in `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Rebuild the ZIP and reinstall the host together, because both sides need the same files.
+2. For the next two-player test, use `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py --round N` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Still open: a guest's view of the host's colors, the notice after creating a gnome, and custom recipes other than the examples.
 3. Build the C++ wrappers against the real UE4SS source.

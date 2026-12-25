@@ -59,6 +59,6 @@ The game crafts by recipe ID, and mods can't create new IDs. Each custom recipe 
 
 A world save remembers which of those recipes are unlocked. The runtime picks them from `mod` and `id`, so don't rename either after release. Installing or removing other recipe mods can move a recipe to a different one. A recipe with `unlock = "ingredients"` may then need to be discovered again, or may already be known.
 
-Everyone in a lobby needs the same recipe mods. Otherwise the same ID can mean a different recipe on each PC. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told. Custom recipes haven't been tested in multiplayer.
+Everyone in a lobby needs the same recipe mods. Otherwise the same ID can mean a different recipe on each PC. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told. With the same mods on both PCs, a guest could use a recipe for a custom building.
 
 [Guide contents](../README.md)

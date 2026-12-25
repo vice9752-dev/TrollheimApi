@@ -78,6 +78,6 @@ The runtime writes each choice to `Mods/TrollheimRuntime/item-slots.txt`, and an
 
 When a player removes your mod, saved stacks of its items stay in the world as an unfinished game item. They become yours again when the mod returns. Never rename `mod` or `id` after release.
 
-Two PCs with different mods, or that installed them in a different order, can give the same item different assets. Custom items haven't been tested in multiplayer.
+Two PCs with different mods, or that installed them in a different order, can give the same item different assets. With the same mods on both PCs, a guest could pick up an item the host dropped. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told when theirs differ.
 
 [Guide contents](../README.md)

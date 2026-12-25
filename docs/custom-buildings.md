@@ -66,6 +66,6 @@ If the log says that no unused building is left, uninstalled mods may still hold
 
 When a player removes your mod, its placed buildings are expected to turn into the unfinished game building until the mod returns. That hasn't been tested. Never rename `mod` or `id` after release.
 
-Two PCs with different mods can give the same building different assets. Custom buildings haven't been tested in multiplayer.
+Two PCs with different mods can give the same building different assets. With the same mods on both PCs, two players could place, see and remove them. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told when theirs differ.
 
 [Guide contents](../README.md)
