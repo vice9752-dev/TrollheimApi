@@ -50,7 +50,7 @@ Each call to `api.observe()`, `api.onPlayerReady()` or `api.watchWorld()` also s
 | [Flag mods for multiplayer](docs/multiplayer-mods.md) | Declare a mod that everyone in a lobby should have. Guests see missing mods and version mismatches. |
 | [Add gnome colors](docs/custom-cosmetics.md) | Add hat, hair and beard colors to the gnome creation screen. |
 | [Add items](docs/custom-items.md) | Add new materials, foods, tools and clothes with their own name, icon, text, weight and stack size. |
-| [Add buildings](docs/custom-buildings.md) | Add new furniture with its own name, icon, text and cost. |
+| [Add buildings](docs/custom-buildings.md) | Add new furniture, seats, stations and walls with their own name, icon, text and cost. |
 | [Add crafting recipes](docs/custom-recipes.md) | Add recipes for game items, custom items and custom buildings. |
 | [Save data with a world](docs/world-data.md) | Store data under your mod ID and restore it with the selected world save. |
 

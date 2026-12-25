@@ -3,7 +3,7 @@ local scope = api.scope()
 -- Everyone in a lobby needs this mod, so guests are told if theirs is missing or different.
 scope:defer(api.multiplayer.declare({id="CampFurniture", version="1.0.0", label="Camp Furniture"}))
 
--- "like" copies the look and size of plain game furniture. "icon" replaces its picture.
+-- "like" is the game building to copy. "icon" replaces its picture.
 scope:defer(api.buildings.add({
     mod="CampFurniture", id="CampTable",
     name="Camp Table",
@@ -19,4 +19,20 @@ scope:defer(api.recipes.add({
     inputs={Item_KirskalLeaf=2},
     like="Recipe_T_Fireplace"
 }))
+
+-- Seats, crafting stations, walls and floors work the same way. These keep the game's pictures.
+for _, building in ipairs({
+    {id="CampStool", name="Camp Stool", like="Tile_Stool_01", description="Take the weight off your feet."},
+    {id="CampWorkbench", name="Camp Workbench", like="Tile_Workbench", description="An Artisan Table that costs two leaves."},
+    {id="CampWall", name="Camp Wall", like="Tile_T_F_Wall", description="Keeps the draft out of the camp."}
+}) do
+    building.mod = "CampFurniture"
+    scope:defer(api.buildings.add(building))
+    scope:defer(api.recipes.add({
+        mod="CampFurniture", id=building.id,
+        output="CampFurniture/" .. building.id,
+        inputs={Item_KirskalLeaf=2},
+        like="Recipe_T_Fireplace"
+    }))
+end
 ModRef.OnUnload = function() scope:close() end

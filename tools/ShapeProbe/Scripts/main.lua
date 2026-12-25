@@ -1,42 +1,26 @@
--- Tests what api.buildings and api.items don't support yet, in memory:
---   Camp Stool: a seat. Camp Workbench: a crafting station. Camp Wall: a wall, in an unused tile.
---   Camp Nightcap: a hat with a model the game never uses. Camp Bucket: a hat with the model of a tool.
--- Each takes two Kirskal leaves. The runtime picks and remembers the slots of all but the wall, so they
--- become leftovers without this probe. It also lists the buildings that no active recipe makes.
---   Camp Sail: a triangular wall, and F8: a cone on your head. Their models are built while the game runs.
+-- Tests models built while the game runs, in memory. Needs the CampFurniture example for its picture.
+--   Camp Sail: a triangular wall with a picture on it, through api.buildings with a swapped model.
+--   Camp Bucket, now named Camp Cone Hat: a hat item whose model is built here. Whoever wears it gets the model.
+--   Camp Nightcap: a hat with a model from the game's files that no item uses.
+--   F8: a second cone above your head, made with Geometry Script, to compare how light falls on it.
 -- F7 reports what every player nearby wears and which test buildings stand nearby. Use a test world.
+-- Risky steps run one at a time. If the game stops in one, the next start skips it (see skipped.txt).
 local api = require("TrollheimAPI")
+local core = require("TrollheimAPI.core")
 local parts = require("TrollheimAPI.asset_parts")
 local itemSlots = require("TrollheimAPI.item_slots")
 local buildingSlots = require("TrollheimAPI.building_slots")
-local TILES = "/Game/Data/Construction/Definitions/"
-local EQUIPMENT = "/Game/Characters/Equipment/"
+local CLOTHES = "/Game/Characters/Equipment/Clothing/ClothingSet/"
 local COLLECTION = "/Game/Data/Customization/Gnome/GnomeCustomizationCollection.GnomeCustomizationCollection"
-local BUILDINGS = {
-    {id="CampStool", name="Camp Stool", copy=TILES .. "Furniture/Tile_Stool_01.Tile_Stool_01"},
-    {id="CampWorkbench", name="Camp Workbench", copy=TILES .. "Stations/Tile_Workbench.Tile_Workbench"},
-}
-local WALL = {name="Camp Wall", copy=TILES .. "ConstructionTiles/Tile_T_F_Wall.Tile_T_F_Wall",
-    slots={"Tile_T_F_Wall_Quarter", "Tile_T_F_Wall_Half", "Tile_MZ_T_F_Wall_Bell", "Tile_MZ_T_F_Wall_Dome"}}
-local SAIL = {name="Camp Sail", copy=WALL.copy, slots={"Tile_T_F_Wall_Half", "Tile_MZ_T_F_Wall_Bell"}}
+local WALL = "/Game/Data/Construction/Definitions/ConstructionTiles/Tile_T_F_Wall.Tile_T_F_Wall"
+local SHAPE = "ModShape_Hat_"
 local HATS = {
-    {id="CampNightcap", name="Camp Nightcap", mesh=EQUIPMENT .. "Clothing/ClothingSet/CS_NIghtgown01/SK_NightGownHat01.SK_NightGownHat01", body=true},
-    {id="CampBucket", name="Camp Bucket", mesh=EQUIPMENT .. "Tools/ET_Bucket01/SK_ET_Bucket01.SK_ET_Bucket01"},
+    {id="CampNightcap", name="Camp Nightcap", mesh=CLOTHES .. "CS_NIghtgown01/SK_NightGownHat01.SK_NightGownHat01"},
+    -- The game still needs a skeletal model. This one stays hidden.
+    {id="CampBucket", name="Camp Cone Hat", mesh=CLOTHES .. "CS_NIghtgown01/SK_NightGownHat01.SK_NightGownHat01", built=true},
 }
--- For comparison
-local CENSUS = {WALL.copy, TILES .. "ConstructionTiles/Tile_T_F_Floor.Tile_T_F_Floor", BUILDINGS[1].copy, BUILDINGS[2].copy}
-for _, name in ipairs({"Furniture/Tile_Chair_Wood_01", "Furniture/Tile_Bench_01", "Furniture/Tile_Sofa_01", "Furniture/Tile_GnomeBed",
-    "Furniture/Tile_Lantern", "Furniture/Tile_StorageShelf_01", "Stations/Tile_Chest", "Stations/Tile_WorkStone", "Stations/Tile_Fireplace",
-    "Stations/Tile_Cauldron", "Stations/Tile_Anvil", "Stations/Tile_Weaver", "Stations/Tile_DryingRack"}) do
-    CENSUS[#CENSUS+1] = TILES .. name .. "." .. name:match("[^/]*$")
-end
-for _, name in ipairs(WALL.slots) do CENSUS[#CENSUS+1] = TILES .. "ConstructionTiles/" .. name .. "." .. name end
--- Achievement tags and the two map fields are left out.
-local FIELDS = {"ItemTags", "AllowAnyPlacementOnThis", "AssetTags", "BlockingTags", "CollisionProfile",
-    "InteractableArchetpyeDefinition", "PlacementValidator", "AbilitySets", "GameplayCues", "GridQueryTags",
-    "OccupiedSpaceHeight", "OccupiedSpaceRadius", "PreviewActorCues", "StructureMaterial", "BaseType",
-    "FoliageClearanceExtent", "InteractionTiltLimit", "LockRotationOnSnap", "bWillRemoveBlockingResources",
-    "StructureData"}
+local SAIL = "Camp Sail"
+local MATERIALS = "/Game/Materials/MasterMats/"
 local folder = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/Scripts/[^/]+$")
 
 -- Write each line at once so a crash keeps everything before it.
@@ -54,235 +38,173 @@ local function guarded(title, fn, ...)
     if not ok then out("FAILED %s: %s", title, tostring(result)) end
     return ok, result
 end
+local function readText(name)
+    local file = io.open(folder .. "/" .. name, "r")
+    local text = file and file:read("a") or ""
+    if file then file:close() end
+    return text
+end
+local function writeText(name, text)
+    local file = assert(io.open(folder .. "/" .. name, "w"))
+    file:write(text)
+    file:close()
+end
+local interrupted = readText("running.txt")
+if interrupted ~= "" then writeText("skipped.txt", readText("skipped.txt") .. interrupted .. "\n"); writeText("running.txt", "") end
+local function risky(title, fn, ...)
+    if ("\n" .. readText("skipped.txt")):find("\n" .. title .. "\n", 1, true) then
+        out("Skipped %s, because the game stopped there before", title)
+        return false
+    end
+    writeText("running.txt", title)
+    local ok, result = guarded(title, fn, ...)
+    writeText("running.txt", "")
+    return ok, result
+end
+
 local function live(object) return object and object:IsValid() and object or nil end
 local function short(object) return live(object) and object:GetFName():ToString() or "none" end
 local function find(path) return assert(live(StaticFindObject(path)) or live(LoadAsset(path)) or live(StaticFindObject(path)), "not loaded: " .. path) end
 local function kismet() return find("/Script/Engine.Default__KismetSystemLibrary") end
 local function manager() return assert(live(FindFirstOf("VallhundAssetManager")), "no asset manager") end
-local function text(value) return type(value) == "string" and value or value:ToString() end
-
--- Reads a property that not every class has.
-local function read(object, name)
-    local ok, value = pcall(function() return object[name] end)
-    return ok and value or nil
-end
-local function fieldsOf(class)
-    local names, chain, struct = {}, {}, live(class)
-    while struct do
-        chain[#chain+1] = short(struct)
-        struct:ForEachProperty(function(property) names[property:GetFName():ToString()] = true end)
-        struct = live(struct:GetSuperStruct())
-    end
-    return names, table.concat(chain, " < ")
-end
-
-local function assets(kind)
-    local found, result, count = {}, {}, 0
-    find("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary"):GetPrimaryAssetObjectList({Name=FName(kind)}, result)
-    for _, entry in ipairs(result) do
-        local asset = type(entry) == "userdata" and entry.get and entry:get() or entry
-        if live(asset) then found[short(asset):gsub("^Default__", ""):gsub("_C$", "")] = asset; count = count + 1 end
-    end
-    return found, count
-end
-local function madeByRecipes()
-    local made = {}
-    for _, recipe in pairs((assets("CraftingRecipe"))) do
-        local output = recipe.Enabled and live(recipe.OutPutItem)
-        if output then made[short(output):gsub("_C$", "")] = true end
-    end
-    return made
-end
-
-local function describe(class)
-    local building = assert(live(class:GetCDO()), "no defaults")
-    local fields, chain = fieldsOf(class)
-    local list = {}
-    for _, part in ipairs(parts.list(building)) do list[#list+1] = parts.kind(part) end
-    local mesh = text(kismet():Conv_SoftObjectReferenceToString(building.StructureData.MainMesh)):match("[^/.]*$")
-    return ("%s '%s' enabled %s | %s | actor %s | mesh %s | validator %s | material %s | parts %s | overrides %s"):format(short(class),
-        building.DisplayName:ToString(), tostring(building.bIsEnabled), chain, fields.BaseType and short(building.BaseType) or "no field",
-        mesh, short(building.PlacementValidator), short(building.StructureMaterial), table.concat(list, " "),
-        fields.ArtMeshOverrides and tostring(#building.ArtMeshOverrides) or "no field")
-end
-local function census()
-    local made = madeByRecipes()
-    for _, kind in ipairs({"ConstructionTile", "PlaceableProp"}) do
-        guarded("listing " .. kind, function()
-            local found, count = assets(kind)
-            local free = {}
-            for name, asset in pairs(found) do
-                if not made[name] then
-                    -- The list can hold classes or their defaults.
-                    local ok, defaults = pcall(function() return assert(live(asset:GetCDO())) end)
-                    defaults = ok and defaults or asset
-                    local readable, title = pcall(function() return defaults.DisplayName:ToString() end)
-                    local actor, base = pcall(function() return short(defaults.BaseType) end)
-                    free[#free+1] = ("%s '%s' %s%s"):format(name, readable and title or "?", actor and base or "?",
-                        read(defaults, "bIsEnabled") == false and " off" or "")
-                end
-            end
-            table.sort(free)
-            out("%s: %d loaded, %d that no active recipe makes: %s", kind, count, #free, table.concat(free, ", "))
-        end)
-    end
-    for _, path in ipairs(CENSUS) do
-        guarded("reading " .. path, function()
-            save("  loading " .. path)
-            out("  %s", describe(assert(live(api.assets.blueprintClass(path)), "not loaded")))
-        end)
-    end
-    -- Could a mod make models without Unreal Engine?
-    for _, path in ipairs({"/Script/GeometryScriptingCore.Default__GeometryScriptLibrary_StaticMeshFunctions",
-        "/Script/GeometryScriptingCore.Default__GeometryScriptLibrary_MeshPrimitiveFunctions", "/Script/GeometryFramework.DynamicMeshComponent",
-        "/Script/ProceduralMeshComponent.ProceduralMeshComponent", "/Script/Engine.StaticMesh:BuildFromStaticMeshDescriptions",
-        "/Script/Engine.StaticMesh:CreateStaticMeshDescription", "/Script/AssetRegistry.Default__AssetRegistryHelpers"}) do
-        out("  has %s: %s", path:match("[^/]*$"), tostring(live(StaticFindObject(path)) ~= nil))
-    end
-end
-
-local function rewrite(class, source, name)
-    local target, donor = assert(live(class:GetCDO())), assert(live(source:GetCDO()))
-    local have, wanted = fieldsOf(class), fieldsOf(source)
-    save("  copying parts for " .. name)
-    parts.copy(target, donor)
-    for _, field in ipairs(FIELDS) do
-        if wanted[field] then
-            assert(have[field], short(class) .. " has no " .. field)
-            save("  setting " .. field)
-            target[field] = donor[field]
-        end
-    end
-    parts.text(target, {name=name, description="Made by a mod.", flavor="A test."})
-    target.bIsEnabled = true
-    manager():AddLoadedAsset(class, "ShapeProbe")
-    out("%s: %s", name, describe(class))
-end
-
+local function keep(object) manager():AddLoadedAsset(object, "ShapeProbe"); return object end
+local function resolve(reference) return live(kismet():LoadAsset_Blocking(reference)) end
 local function placed(slots, name)
     for _, slot in ipairs(slots.names) do
         local class = live(StaticFindObject(slots.paths[slot] .. "_C"))
-        if class and class:GetCDO().DisplayName:ToString() == name then return class end
+        if class and class:GetCDO().DisplayName:ToString() == name then return class, slot end
     end
 end
 
--- Puts a copy of a wall in an unused tile, with a recipe of its own.
-local built = {}
-local function buildWall(wall, change)
-    if built[wall.name] then return end
-    local made, recipes = madeByRecipes(), assets("CraftingRecipe")
-    local slot, unused = nil, {}
-    for _, name in ipairs(wall.slots) do if not slot and not made[name] then slot = name end end
-    assert(slot, "every candidate is in use")
-    out("%s takes over %s", wall.name, slot)
-    local class = assert(live(api.assets.blueprintClass(TILES .. "ConstructionTiles/" .. slot .. "." .. slot)), "the unused tile is not loaded")
-    rewrite(class, assert(live(api.assets.blueprintClass(wall.copy)), "no wall"), wall.name)
-    if change then change(class:GetCDO()) end
-    for name, recipe in pairs(recipes) do
-        if name:find("^DEPRECATED_Recipe_") and not recipe.Enabled then unused[#unused+1] = name end
+-- Calls an engine function by parameter name, in the order the game reports.
+local signatures = {}
+local function call(path, values)
+    local owner, name = path:match("^(.*):(.*)$")
+    local names = signatures[path]
+    if not names then
+        names = {}
+        assert(live(StaticFindObject(path)), "no function " .. path):ForEachProperty(function(property)
+            local parameter = property:GetFName():ToString()
+            if parameter ~= "ReturnValue" then names[#names+1] = parameter end
+        end)
+        signatures[path] = names
+        save("  first call of " .. name .. "(" .. table.concat(names, ",") .. ")")
     end
-    table.sort(unused)
-    local recipe = recipes[assert(unused[#unused], "no unused recipe is left")]
-    for _, field in ipairs({"SourceTags", "DiscoveryCondition", "CraftingCue", "HasCraftTime", "CraftingTime", "SpecialItems",
-        "OtionalAdditionalOutputItems"}) do recipe[field] = recipes.Recipe_T_Fireplace[field] end
-    recipe.InputItems = recipes.Recipe_ImprovisedBandage.InputItems
-    recipe.OutPutItem, recipe.OutputAmount = class, 1
-    manager():AddLoadedAsset(recipe, "ShapeProbe")
-    recipe.Enabled = true
-    out("%s recipe is ready in %s", wall.name, unused[#unused])
-    built[wall.name] = true
+    local args = {}
+    for i, parameter in ipairs(names) do
+        args[i] = values[parameter]
+        assert(args[i] ~= nil or parameter == "Debug", name .. " also wants " .. parameter .. " of " .. table.concat(names, ","))
+    end
+    local object = find((owner:gsub("%.([^.]*)$", ".Default__%1")))
+    return object[name](object, table.unpack(args, 1, #names))
+end
+local GEOMETRY = "/Script/GeometryScriptingCore.GeometryScriptLibrary_"
+
+-- Which building pieces can players cycle to?
+local function variants()
+    local result, lines = {}, {}
+    find("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary"):GetPrimaryAssetObjectList({Name=FName("ConstructionTile")}, result)
+    for _, entry in ipairs(result) do
+        local asset = type(entry) == "userdata" and entry.get and entry:get() or entry
+        if live(asset) then
+            local name = short(asset)
+            local tile, groups = name:find("^Default__") and asset or asset:GetCDO(), {}
+            tile.TileDefinitions:ForEach(function(_, group)
+                local names = {}
+                group:get().TileDefinitions:ForEach(function(_, value) names[#names+1] = short(value:get()):gsub("_C$", "") end)
+                groups[#groups+1] = "{" .. table.concat(names, " ") .. "}"
+            end)
+            if #groups > 0 then lines[#lines+1] = ("%s (%s) %s"):format(name, tile.RecipeName:ToString(), table.concat(groups)) end
+        end
+    end
+    table.sort(lines)
+    out("%d tiles, %d with variants: %s", #result, #lines, table.concat(lines, "; "))
 end
 
-local shapes = {}
-local function resolve(reference) return live(kismet():LoadAsset_Blocking(reference)) end
-local function addShape(hat, part)
-    if live(shapes[hat.id]) then return shapes[hat.id] end
-    local tag, name = part.CustomizationSlot.TagName:ToString(), "ModShape_Hat_" .. hat.id
-    local original = assert(resolve(part.CustomizationMesh), "the copied hat has no shape")
-    out("  copied shape %s: mesh %s socket %s own animation %s materials %d", short(original), short(original.SkeletalMesh),
-        original.AttachSocketName:ToString(), tostring(original.UseCustomAnimationBlueprint), #original.OverrideMaterials)
-    local map, source, existing
-    local collection = find(COLLECTION)
-    collection.CustomizationMeshAssets:ForEach(function(key, value)
-        if key:get().TagName:ToString() == tag then map = value:get().Map end
-    end)
-    assert(map, "no shape list for " .. tag)
-    map:ForEach(function(key, value)
-        local id, entry = key:get():ToString(), value:get()
-        if id == name then existing = resolve(entry.EntryAsset) end
-        local asset = not id:find("^ModShape_") and resolve(entry.EntryAsset)
-        if asset and asset:GetAddress() == original:GetAddress() then source = entry end
-    end)
-    local shape = existing
-    if not shape then
-        assert(source, "the copied shape is not in the list")
-        save("  loading " .. hat.mesh)
-        local mesh = find(hat.mesh)
-        save("  creating " .. name)
-        shape = assert(live(StaticConstructObject(original:GetClass(), original:GetOuter(), FName(name), 0, 0, false, false, original)), "no copy")
-        manager():AddLoadedAsset(mesh, "ShapeProbe")
-        manager():AddLoadedAsset(shape, "ShapeProbe")
-        shape.SkeletalMesh = mesh
-        assert(short(shape.SkeletalMesh) == short(mesh), "the model was not saved")
-        if #shape.OverrideMaterials > 0 then
-            save("  clearing materials")
-            guarded("clearing materials", function() shape.OverrideMaterials:Empty() end)
+-- Materials
+local function settings()
+    local bases, count = {}, 0
+    for _, instance in ipairs(FindAllOf("MaterialInstanceConstant") or {}) do
+        if live(instance) then
+            local names, base, steps = {}, instance, 0
+            while live(base) and steps < 12 and short(base:GetClass()) ~= "Material" do
+                for letter, list in pairs({T="TextureParameterValues", V="VectorParameterValues", S="ScalarParameterValues"}) do
+                    base[list]:ForEach(function(_, value) names[letter .. ":" .. value:get().ParameterInfo.Name:ToString()] = true end)
+                end
+                base, steps = base.Parent, steps + 1
+            end
+            local known = bases[short(base)] or {names={}, count=0, example=short(instance)}
+            for name in pairs(names) do known.names[name] = true end
+            known.count, count, bases[short(base)] = known.count + 1, count + 1, known
         end
-        if hat.body then
-            -- This model was made in place on the whole body, like hair.
-            shape.AttachSocketName = FName("None")
-            shape.UseCustomAnimationBlueprint = false
-        end
-        save("  adding " .. name)
-        map:Add(FName(name), source)
-        local entry = map:Find(FName(name)):get()
-        entry.EntryId = FName(name)
-        entry.EntryAsset = kismet():Conv_ObjectToSoftObjectReference(shape)
     end
-    shapes[hat.id] = shape
-    out("  %s: mesh %s, socket %s, own animation %s, list has %d", name, short(shape.SkeletalMesh),
-        shape.AttachSocketName:ToString(), tostring(shape.UseCustomAnimationBlueprint), #map)
-    return shape
+    out("%d materials in use", count)
+    for base, known in pairs(bases) do
+        local names = {}
+        for name in pairs(known.names) do names[#names+1] = name end
+        table.sort(names)
+        if base:find("^M_Vallhund") or base:find("^M_Single") or base:find("^M_Vertex") then
+            out("  %s: %d, such as %s: %s", base, known.count, known.example, table.concat(names, " "))
+        end
+    end
+    return bases
 end
-local function giveShape(hat)
-    local class = assert(placed(itemSlots, hat.name), "the runtime has not added it")
-    for _, part in ipairs(parts.list(class:GetCDO())) do
-        if parts.kind(part) == "InventoryFragment_Customization" then
-            local shape = addShape(hat, part)
-            part.CustomizationMesh = kismet():Conv_ObjectToSoftObjectReference(shape)
-            out("%s is %s with shape %s", hat.name, short(class), short(resolve(part.CustomizationMesh)))
+local function paint(path, name, bases, texture, color)
+    local parent = find(path)
+    save("  making a material from " .. short(parent))
+    local material = assert(live(call("/Script/Engine.KismetMaterialLibrary:CreateDynamicMaterialInstance",
+        {WorldContextObject=manager(), Parent=parent, OptionalName=FName(name), CreationFlags=0})), "no material")
+    keep(material)
+    local set, known = {}, bases[short(parent)]
+    local names = {["T:BaseColor"]=true, ["T:Base Color"]=true, ["V:Color"]=true, ["V:BaseColor"]=true, ["V:Base Color"]=true}
+    for other in pairs(known and known.names or {}) do names[other] = true end
+    for other in pairs(names) do
+        local letter, parameter = other:match("^(.):(.*)$")
+        local plain = parameter:lower()
+        if plain:find("colo") or plain:find("albedo") or plain:find("diffuse") or plain:find("tint") then
+            if letter == "T" and texture then material:SetTextureParameterValue(FName(parameter), texture); set[#set+1] = other
+            elseif letter == "V" and color then material:SetVectorParameterValue(FName(parameter), color); set[#set+1] = other end
         end
     end
+    out("  %s from %s, changed %s", name, short(parent), table.concat(set, ", "))
+    return material
+end
+local function picture()
+    local path = folder:match("^(.*/)[^/]+$") .. "CampFurniture/icons/camp-table.png"
+    local texture = assert(live(find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(manager(), path)), "no picture")
+    return keep(texture)
 end
 
--- Models built while the game runs
-local function signature(path)
-    local fn = live(StaticFindObject(path))
-    if not fn then return nil end
-    local list = {}
-    fn:ForEachProperty(function(property) list[#list+1] = property:GetFName():ToString() end)
-    return list
+-- Models. Corners are {x, y, z, u, v}. Triangles are lists of three corner numbers.
+local function lathe(profile, sides)
+    local corners, triangles = {}, {}
+    for i, point in ipairs(profile) do
+        for side = 0, sides do
+            local angle = side / sides * 2 * math.pi
+            corners[#corners+1] = {point[1] * math.cos(angle), point[1] * math.sin(angle), point[2], side / sides, 1 - (i - 1) / (#profile - 1)}
+        end
+    end
+    local row = sides + 1
+    for i = 0, #profile - 2 do
+        for side = 1, sides do
+            local a, b, c, d = i * row + side, i * row + side + 1, (i + 1) * row + side, (i + 1) * row + side + 1
+            for _, triangle in ipairs({{a, b, c}, {b, d, c}, {c, b, a}, {c, d, b}}) do triangles[#triangles+1] = triangle end
+        end
+    end
+    return corners, triangles
 end
-local function listFunctions(path)
-    local class = live(StaticFindObject(path))
-    if not class then out("  no %s", path); return end
-    local list = {}
-    class:ForEachFunction(function(fn)
-        local name = fn:GetFName():ToString()
-        list[#list+1] = name .. "(" .. table.concat(signature(path .. ":" .. name) or {}, ",") .. ")"
-    end)
-    out("  %s: %s", path:match("[^.]*$"), table.concat(list, " "))
-end
--- Corners are {x, y, z, u, v}. Triangles are lists of three corner numbers.
-local function buildModel(name, outer, material, corners, triangles)
+local HAT = {{17, -6}, {9, -3}, {7, 8}, {3, 22}, {0.1, 34}}
+local function buildModel(name, material, corners, triangles)
     local class, defaults = find("/Script/Engine.StaticMesh"), find("/Script/Engine.Default__StaticMesh")
-    save("  describing " .. name)
-    local description = assert(live(defaults:CreateStaticMeshDescription(outer)), "no description")
-    save("  adding a group")
+    save("  creating " .. name)
+    local mesh = keep(assert(live(StaticConstructObject(class, manager(), FName(name))), "no mesh"))
+    -- Triangles find their material by this name.
+    local slot = mesh:AddMaterial(material)
+    slot = type(slot) == "string" and FName(slot) or slot
+    save("  describing it")
+    local description = assert(live(defaults:CreateStaticMeshDescription(manager())), "no description")
     local group = description:CreatePolygonGroup()
-    save("  naming the group")
-    description:SetPolygonGroupMaterialSlotName(group, FName("Main"))
-    save("  adding triangles")
+    description:SetPolygonGroupMaterialSlotName(group, slot)
     for _, triangle in ipairs(triangles) do
         local instances = {}
         for i, number in ipairs(triangle) do
@@ -294,116 +216,181 @@ local function buildModel(name, outer, material, corners, triangles)
         end
         description:CreateTriangle(group, instances, {})
     end
-    save("  creating the mesh")
-    local mesh = assert(live(StaticConstructObject(class, outer, FName(name))), "no mesh")
-    manager():AddLoadedAsset(mesh, "ShapeProbe")
-    save("  adding the material " .. short(material))
-    mesh:AddMaterial(material)
     save("  building")
-    local count = #assert(signature("/Script/Engine.StaticMesh:BuildFromStaticMeshDescriptions"), "cannot build")
-    if count >= 3 then mesh:BuildFromStaticMeshDescriptions({description}, true, true)
-    elseif count == 2 then mesh:BuildFromStaticMeshDescriptions({description}, true)
-    else mesh:BuildFromStaticMeshDescriptions({description}) end
-    save("  measuring")
-    local box = mesh:GetBoundingBox()
-    out("  built %s: %d triangles, from %.0f %.0f %.0f to %.0f %.0f %.0f", name, mesh:GetNumTriangles(0),
-        box.Min.X, box.Min.Y, box.Min.Z, box.Max.X, box.Max.Y, box.Max.Z)
+    mesh:BuildFromStaticMeshDescriptions({description}, true, true)
+    out("  built %s: %d triangles, material %s in %s, found as %s", name, mesh:GetNumTriangles(0), short(mesh:GetMaterial(0)),
+        slot:ToString(), tostring(mesh:GetMaterialIndex(slot)))
     return mesh
 end
-local function buildSail(building)
-    local data = building.StructureData
-    local wall = assert(resolve(data.MainMesh), "the wall has no model")
-    local box = wall:GetBoundingBox()
+local function buildSail(material)
+    local class, slot = placed(buildingSlots, SAIL)
+    local data = assert(class, "the runtime has not added it"):GetCDO().StructureData
+    local box = assert(resolve(data.MainMesh), "the wall has no model"):GetBoundingBox()
     local low, high = box.Min, box.Max
-    out("  the wall model goes from %.0f %.0f %.0f to %.0f %.0f %.0f and has %d more parts", low.X, low.Y, low.Z,
-        high.X, high.Y, high.Z, #data.ArtMeshes)
-    -- A thin triangle across the wide side, visible from both sides
-    local wide = high.X - low.X > high.Y - low.Y
-    local middle = wide and (low.Y + high.Y) / 2 or (low.X + high.X) / 2
     local corners = {}
-    for _, offset in ipairs({-2, 2}) do
-        for _, at in ipairs({{0, low.Z, 0, 1}, {1, low.Z, 1, 1}, {0, high.Z, 0, 0}}) do
-            local x = wide and low.X + (high.X - low.X) * at[1] or middle + offset
-            local y = wide and middle + offset or low.Y + (high.Y - low.Y) * at[1]
-            corners[#corners+1] = {x, y, at[2], at[3], at[4]}
+    for _, y in ipairs({-2, 2}) do
+        corners[#corners+1] = {low.X, y, low.Z, 0, 1}
+        corners[#corners+1] = {high.X, y, low.Z, 1, 1}
+        corners[#corners+1] = {low.X, y, high.Z, 0, 0}
+    end
+    local mesh = buildModel("ShapeProbe_Sail", material, corners, {{1, 2, 3}, {3, 2, 1}, {4, 5, 6}, {6, 5, 4}})
+    data.MainMesh = kismet():Conv_ObjectToSoftObjectReference(mesh)
+    out("%s is %s with the model %s", SAIL, slot, short(resolve(class:GetCDO().StructureData.MainMesh)))
+end
+-- The same hat with Geometry Script, which works out how light falls on it.
+local function fill(target)
+    local corners, triangles = lathe(HAT, 16)
+    local edit = GEOMETRY .. "MeshBasicEditFunctions:"
+    -- The inside gets corners of its own, so each side has its own light.
+    for _ = 1, 2 do
+        for _, corner in ipairs(corners) do
+            call(edit .. "AddVertexToMesh", {TargetMesh=target, NewPosition={X=corner[1], Y=corner[2], Z=corner[3]}, NewVertexIndex={}, bDeferChangeNotifications=true})
         end
     end
-    local mesh = buildModel("ShapeProbe_Sail", wall:GetOuter(), wall:GetMaterial(0), corners, {{1, 2, 3}, {3, 2, 1}, {4, 5, 6}, {6, 5, 4}})
-    data.MainMesh = kismet():Conv_ObjectToSoftObjectReference(mesh)
-    out("  the sail's model is now %s", short(resolve(building.StructureData.MainMesh)))
+    for i, triangle in ipairs(triangles) do
+        local first = (i - 1) % 4 < 2 and -1 or #corners - 1
+        call(edit .. "AddTriangleToMesh", {TargetMesh=target, NewTriangle={X=triangle[1] + first, Y=triangle[2] + first, Z=triangle[3] + first},
+            NewTriangleIndex={}, NewTriangleGroupID=0, bDeferChangeNotifications=true})
+    end
+    call(GEOMETRY .. "MeshNormalsFunctions:SetPerVertexNormals", {TargetMesh=target})
 end
-local cone
-local function buildCone()
-    if live(cone) then return end
-    local wall = assert(resolve(assert(live(api.assets.blueprintClass(WALL.copy))):GetCDO().StructureData.MainMesh), "no material to borrow")
-    local hat = find("/Game/Characters/Equipment/Clothing/ClothingSet/CS_LeafSet/SK_CS_HatWoven_01.SK_CS_HatWoven_01")
-    local radius = 15
-    guarded("measuring a hat", function()
-        local size = hat:GetBounds().BoxExtent
-        out("  a woven hat measures %.0f %.0f %.0f from its middle", size.X, size.Y, size.Z)
-        radius = math.max(4, math.min(60, math.min(size.X, size.Y, size.Z)))
+local function convert(material)
+    local source = keep(assert(live(StaticConstructObject(find("/Script/GeometryFramework.DynamicMesh"), manager(), FName("ShapeProbe_Source"))), "no source"))
+    fill(source)
+    local mesh = keep(assert(live(StaticConstructObject(find("/Script/Engine.StaticMesh"), manager(), FName("ShapeProbe_Converted"))), "no mesh"))
+    mesh:AddMaterial(material)
+    local outcome = {}
+    call(GEOMETRY .. "StaticMeshFunctions:CopyMeshToStaticMesh", {FromDynamicMesh=source, ToStaticMeshAsset=mesh, Options={}, TargetLod={},
+        Outcome=outcome, bUseSectionMaterials=false})
+    out("  converting gave %s and %d triangles", tostring(outcome.Outcome), mesh:GetNumTriangles(0))
+end
+
+-- Hats
+local function giveShape(hat)
+    local class = assert(placed(itemSlots, hat.name), "the runtime has not added it")
+    for _, part in ipairs(parts.list(class:GetCDO())) do
+        if parts.kind(part) == "InventoryFragment_Customization" then
+            local tag, name = part.CustomizationSlot.TagName:ToString(), SHAPE .. hat.id
+            local original, map, source = assert(resolve(part.CustomizationMesh), "the copied hat has no shape"), nil, nil
+            find(COLLECTION).CustomizationMeshAssets:ForEach(function(key, value)
+                if key:get().TagName:ToString() == tag then map = value:get().Map end
+            end)
+            assert(map, "no shape list for " .. tag):ForEach(function(key, value)
+                local asset = not key:get():ToString():find("^" .. SHAPE) and resolve(value:get().EntryAsset)
+                if asset and asset:GetAddress() == original:GetAddress() then source = value:get() end
+            end)
+            assert(source, "the copied shape is not in the list")
+            local shape = keep(assert(live(StaticConstructObject(original:GetClass(), original:GetOuter(), FName(name), 0, 0, false, false, original)), "no copy"))
+            shape.SkeletalMesh = keep(find(hat.mesh))
+            shape.AttachSocketName = FName("None")
+            shape.UseCustomAnimationBlueprint = false
+            map:Add(FName(name), source)
+            local entry = map:Find(FName(name)):get()
+            entry.EntryId = FName(name)
+            entry.EntryAsset = kismet():Conv_ObjectToSoftObjectReference(shape)
+            part.CustomizationMesh = kismet():Conv_ObjectToSoftObjectReference(shape)
+            out("%s is %s with shape %s", hat.name, short(class), short(resolve(part.CustomizationMesh)))
+        end
+    end
+end
+local function hang(body, class, offset, prepare)
+    local part = assert(live(body:GetOwner():AddComponentByClass(find(class), false,
+        {Rotation={X=0, Y=0, Z=0, W=1}, Translation={X=0, Y=0, Z=0}, Scale3D={X=1, Y=1, Z=1}}, false)), "no component")
+    part:SetMobility(2)
+    part:SetCollisionEnabled(0)
+    prepare(part)
+    part:K2_AttachToComponent(body, FName("headSocket"), 2, 2, 2, false)
+    if offset ~= 0 then part:K2_SetRelativeLocation({X=0, Y=0, Z=offset}, false, {}, true) end
+    return part
+end
+local hatModel, hatMaterial
+local gnomes = {}
+local function track(component)
+    if not live(component) then return end
+    for _, gnome in ipairs(gnomes) do if core.weakMatches(gnome.ref, component) then return end end
+    local ref = core.weakObject(component)
+    if ref then gnomes[#gnomes+1] = {ref=ref} end
+end
+local function wears(component)
+    local name = ""
+    component.FinalCustomizationDescriptor.CustomizationSlots:ForEach(function(_, value)
+        local slot = value:get()
+        if slot.SlotTag.TagName:ToString():find("%.Hat$") then name = slot.SlotMesh:ToString() end
     end)
-    local corners, triangles = {{0, 0, radius * 3, 0.5, 0}}, {}
-    for i = 0, 11 do
-        local angle = i / 12 * 2 * math.pi
-        corners[#corners+1] = {radius * math.cos(angle), radius * math.sin(angle), 0, i / 12, 1}
-    end
-    for i = 0, 11 do
-        local a, b = i + 2, (i + 1) % 12 + 2
-        triangles[#triangles+1] = {1, a, b}
-        triangles[#triangles+1] = {b, a, 1}
-    end
-    cone = buildModel("ShapeProbe_Cone", wall:GetOuter(), wall:GetMaterial(0), corners, triangles)
+    return name == SHAPE .. "CampBucket"
 end
-local function wearCone()
-    assert(live(cone), "the cone was not built")
-    for _, component in ipairs(FindAllOf("OL_CharacterCustomizationComponent") or {}) do
-        local body = live(component) and component:GetFullName():find("SprygGnomePlayer", 1, true) and live(component.MainCustomizationMesh)
-        if body then
-            local actor = body:GetOwner()
-            save("  adding a component")
-            local part = assert(live(actor:AddComponentByClass(find("/Script/Engine.StaticMeshComponent"), false,
-                {Rotation={X=0, Y=0, Z=0, W=1}, Translation={X=0, Y=0, Z=0}, Scale3D={X=1, Y=1, Z=1}}, false)), "no component")
-            save("  setting it up")
-            part:SetMobility(2)
-            part:SetCollisionEnabled(0)
-            part:SetStaticMesh(cone)
-            save("  hanging it on headSocket")
-            local hung = part:K2_AttachToComponent(body, FName("headSocket"), 2, 2, 2, false)
-            out("The cone hangs on %s: %s", short(actor), tostring(hung))
+local function dress(gnome, component)
+    local body = live(component.MainCustomizationMesh)
+    local wanted = body and wears(component)
+    if wanted and not live(gnome.hat) then
+        gnome.hat = hang(body, "/Script/Engine.StaticMeshComponent", 0, function(part) part:SetStaticMesh(hatModel) end)
+        out("%s put the cone hat on", component:GetFullName():match("[^.:]*%.[^.]*$") or "?")
+    elseif not wanted and live(gnome.hat) then
+        gnome.hat:K2_DestroyComponent(gnome.hat)
+        gnome.hat = nil
+        out("Took the cone hat off")
+    end
+    -- The game makes the hidden hat again whenever the clothes change.
+    if wanted then
+        component.GeneratedCustomizationMeshes:ForEach(function(_, value)
+            local mesh = live(value:get())
+            if mesh and short(mesh:GetSkeletalMeshAsset()) == "SK_NightGownHat01" then mesh:SetVisibility(false, false) end
+        end)
+    end
+end
+local failed = false
+local function watch()
+    ExecuteInGameThreadWithDelay(500, function()
+        for i = #gnomes, 1, -1 do
+            local component = live(gnomes[i].ref:Get())
+            if not component then table.remove(gnomes, i)
+            elseif live(hatModel) and not failed then
+                failed = not guarded("dressing a gnome", dress, gnomes[i], component)
+            end
+        end
+        watch()
+    end)
+end
+local function secondCone()
+    for _, gnome in ipairs(gnomes) do
+        local component = live(gnome.ref:Get())
+        local body = component and component:GetFullName():find("SprygGnomePlayer", 1, true) and live(component.MainCustomizationMesh)
+        if body and not live(gnome.second) then
+            gnome.second = hang(body, "/Script/GeometryFramework.DynamicMeshComponent", 45, function(part)
+                fill(assert(live(part:GetDynamicMesh()), "no model to fill"))
+                part:SetMaterial(0, hatMaterial)
+                part:NotifyMeshUpdated()
+            end)
+            out("The second cone floats above %s", short(body:GetOwner()))
         end
     end
 end
 
 local function apply()
-    for _, building in ipairs(BUILDINGS) do
-        guarded(building.name, function()
-            local class = assert(placed(buildingSlots, building.name), "the runtime has not added it")
-            rewrite(class, assert(live(api.assets.blueprintClass(building.copy)), "nothing to copy"), building.name)
-        end)
-    end
-    guarded("Camp Wall", buildWall, WALL)
-    for _, hat in ipairs(HATS) do guarded(hat.name, giveShape, hat) end
-    -- Last, because these are the most likely to go wrong
-    for _, path in ipairs({"/Script/Engine.StaticMesh", "/Script/StaticMeshDescription.StaticMeshDescription", "/Script/Engine.StaticMeshDescription",
-        "/Script/MeshDescription.MeshDescriptionBase", "/Script/GeometryScriptingCore.GeometryScriptLibrary_StaticMeshFunctions"}) do
-        guarded("listing " .. path, listFunctions, path)
-    end
-    -- If the game crashes here, this file stays behind and the next start skips the models.
-    local marker = folder .. "/building-models.txt"
-    local before = io.open(marker, "r")
-    if before then before:close(); out("Skipped the models, because the game stopped while building them"); return end
-    local file = assert(io.open(marker, "w"))
-    file:write("Delete this file to try again.\n"); file:close()
-    guarded("cone", buildCone)
-    guarded("Camp Sail", buildWall, SAIL, buildSail)
-    os.remove(marker)
+    guarded("variants", variants)
+    guarded(HATS[1].name, giveShape, HATS[1])
+    guarded(HATS[2].name, giveShape, HATS[2])
+    local _, bases = guarded("listing materials", settings)
+    bases = type(bases) == "table" and bases or {}
+    local ok, texture = risky("picture", picture)
+    local painted, sail = risky("sail material", paint, MATERIALS .. "M_Vallhund_Basic.M_Vallhund_Basic", "ShapeProbe_Picture", bases, ok and texture or nil)
+    local colored, orange = risky("hat material", paint, MATERIALS .. "M_SingleColor.M_SingleColor", "ShapeProbe_Orange", bases, nil, {R=1, G=0.25, B=0.02, A=1})
+    hatMaterial = colored and orange or find(MATERIALS .. "M_SingleColor.M_SingleColor")
+    risky("sail model", buildSail, painted and sail or hatMaterial)
+    local made, model = risky("hat model", function()
+        local corners, triangles = lathe(HAT, 16)
+        return buildModel("ShapeProbe_Hat", hatMaterial, corners, triangles)
+    end)
+    hatModel = made and model or nil
+    risky("converting", convert, hatMaterial)
+    out("Ready")
 end
 
 local function report(reason)
     out("%s:", reason)
-    for _, component in ipairs(FindAllOf("OL_CharacterCustomizationComponent") or {}) do
-        if live(component) and component:GetFullName():find("SprygGnomePlayer", 1, true) then
+    for _, gnome in ipairs(gnomes) do
+        local component = live(gnome.ref:Get())
+        if component then
             guarded("gnome", function()
                 local worn = {}
                 component.FinalCustomizationDescriptor.CustomizationSlots:ForEach(function(_, value)
@@ -411,14 +398,6 @@ local function report(reason)
                     worn[#worn+1] = ("%s=%s/%s"):format(slot.SlotTag.TagName:ToString():match("[^.]*$"), slot.SlotMesh:ToString(), slot.SlotParameters:ToString())
                 end)
                 out("  %s | %s", component:GetFullName():match("[^.:]*%.[^.]*$") or "?", table.concat(worn, " "))
-                component.GeneratedCustomizationMeshes:ForEach(function(_, value)
-                    local mesh = live(value:get())
-                    if mesh then
-                        local at = mesh:K2_GetComponentLocation()
-                        out("    %s mesh %s on %s at %.0f %.0f %.0f", short(mesh), short(mesh:GetSkeletalMeshAsset()),
-                            mesh:GetAttachSocketName():ToString(), at.X, at.Y, at.Z)
-                    end
-                end)
             end)
         end
     end
@@ -426,17 +405,17 @@ local function report(reason)
     for _, prop in ipairs(FindAllOf("PlaceableStructure") or {}) do
         local definition = live(prop) and live(prop.PlaceableDefinition)
         local name = definition and definition.DisplayName:ToString()
-        if name and name:find("^Camp ") then counts[name] = (counts[name] or 0) + 1 end
+        if name and name:find("^Camp ") then
+            name = name .. " (" .. short(definition):gsub("^Default__", "") .. ", " .. short(prop:GetClass()) .. ")"
+            counts[name] = (counts[name] or 0) + 1
+        end
     end
     for name, count in pairs(counts) do out("  %d %s nearby", count, name) end
 end
 
 local scope = api.scope()
-for _, building in ipairs(BUILDINGS) do
-    scope:defer(api.buildings.add({mod="CampFurniture", id=building.id, name=building.name, like="Tile_Table_1x1_01"}))
-    scope:defer(api.recipes.add({mod="CampFurniture", id=building.id, output="CampFurniture/" .. building.id,
-        inputs={Item_KirskalLeaf=2}, like="Recipe_T_Fireplace"}))
-end
+scope:defer(api.buildings.add({mod="ShapeProbe", id="Sail", name=SAIL, like="Tile_T_F_Wall"}))
+scope:defer(api.recipes.add({mod="ShapeProbe", id="Sail", output="ShapeProbe/Sail", inputs={Item_KirskalLeaf=2}, like="Recipe_T_Fireplace"}))
 for _, hat in ipairs(HATS) do
     scope:defer(api.items.add({mod="CampClothes", id=hat.id, name=hat.name, description="An item of clothing.", flavor="A test.",
         like="Item_ClothingHatWoven01_Red"}))
@@ -449,24 +428,28 @@ local function wait()
     ExecuteInGameThreadWithDelay(1000, function()
         tries = tries + 1
         local ok, ready = pcall(function()
-            for _, building in ipairs(BUILDINGS) do if not placed(buildingSlots, building.name) then return false end end
-            for _, hat in ipairs(HATS) do if not placed(itemSlots, hat.name) then return false end end
-            return true
+            return placed(itemSlots, HATS[1].name) and placed(itemSlots, HATS[2].name) and placed(buildingSlots, SAIL)
         end)
-        if ok and ready then
+        if ok and ready or tries >= 30 then
+            if not (ok and ready) then out("Not everything was added. See UE4SS.log") end
             -- The runtime finishes its recipes first.
-            ExecuteInGameThreadWithDelay(5000, function() guarded("census", census); guarded("changes", apply) end)
-        elseif tries < 120 then wait()
-        else out("Gave up waiting for the runtime"); guarded("census", census); guarded("changes", apply) end
+            ExecuteInGameThreadWithDelay(3000, function() guarded("changes", apply) end)
+        else wait() end
     end)
 end
-RegisterKeyBind(Key.F8, function() ExecuteInGameThread(function() guarded("wearing the cone", wearCone) end) end)
+NotifyOnNewObject("/Script/VallhundGame.OL_CharacterCustomizationComponent", function(component)
+    -- The game is still making it here.
+    ExecuteInGameThread(function() guarded("tracking", track, component) end)
+end)
+RegisterKeyBind(Key.F8, function() ExecuteInGameThread(function() risky("second cone", secondCone) end) end)
 RegisterKeyBind(Key.F7, function() ExecuteInGameThread(function() guarded("report", report, "F7") end) end)
 scope:defer(api.onPlayerReady(function()
     ExecuteInGameThreadWithDelay(5000, function()
+        for _, component in ipairs(FindAllOf("OL_CharacterCustomizationComponent") or {}) do guarded("tracking", track, component) end
         guarded("report", report, "In the world")
     end)
 end))
 ModRef.OnUnload = function() scope:close() end
 out("--- %s started", os.date("%Y-%m-%d"))
 wait()
+watch()

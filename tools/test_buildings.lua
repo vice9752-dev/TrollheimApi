@@ -26,7 +26,7 @@ end
 function StaticFindObject(path) return paths[path] end
 function LoadAsset() end
 local function array(list)
-    return setmetatable({list=list, ForEach=function(_, fn)
+    return setmetatable({list=list, Empty=function() for i = #list, 1, -1 do list[i] = nil end end, ForEach=function(_, fn)
         for i in ipairs(list) do
             fn(i, {get=function() return list[i] end, set=function(_, v) list[i] = v end})
         end
@@ -65,17 +65,22 @@ local settings = {"ItemTags", "AllowAnyPlacementOnThis", "AssetTags", "BlockingT
     "OccupiedSpaceHeight", "OccupiedSpaceRadius", "PreviewActorCues", "StructureMaterial",
     "FoliageClearanceExtent", "InteractionTiltLimit", "LockRotationOnSnap", "bWillRemoveBlockingResources",
     "StructureData"}
+local propOnly = {"FoliageClearanceExtent", "InteractionTiltLimit", "LockRotationOnSnap", "bWillRemoveBlockingResources"}
 local function tile(path, name, options)
     options = options or {}
-    local list = {part(look)}
-    if options.extra then list[2] = part(options.extra) end
+    local list, parent = {part(look)}, options.parent or "PlaceablePropDefinition"
+    for _, extra in ipairs(options.extra or {}) do list[#list+1] = part(extra) end
     local data = {DisplayName=FText(name), Description=FText("d"), GameplayDescription=FText("g"),
         Fragments=array(list), bIsEnabled=options.off ~= true, BaseType=kind(options.actor or "PlaceableProp")}
     for _, field in ipairs(settings) do data[field] = name .. " " .. field end
+    if parent == "TileDefinition" then
+        for _, field in ipairs(propOnly) do data[field] = nil end
+        data.AllowSocketList, data.TileDefinitions = name .. " AllowSocketList", array(options.variants or {})
+    end
     local defaults = record(data, object(nil, "Default__" .. name))
     local class = object(path, name .. "_C")
     function class:GetCDO() return defaults end
-    function class:GetSuperStruct() return kind(options.parent or "PlaceablePropDefinition") end
+    function class:GetSuperStruct() return kind(parent) end
     return class
 end
 
@@ -129,13 +134,18 @@ recipes.add(recipe())
 
 -- The game
 local slots = require("TrollheimAPI.building_slots")
-assert(#slots.names == 3 and slots.path:find("TrollheimRuntime/building%-slots%.txt$"))
+assert(#slots.names == 9 and slots.path:find("TrollheimRuntime/building%-slots%.txt$"))
 local ghosts = {}
 local function loadSlots()
     ghosts.Tile_BirdsNest = tile(slots.paths.Tile_BirdsNest .. "_C", "Tile_BirdsNest")
     ghosts.Tile_Pantry = tile(slots.paths.Tile_Pantry .. "_C", "Tile_Pantry",
-        {actor="SmartObjectPropBase", extra="SmartObjectDefinitionFragment"})
+        {actor="SmartObjectPropBase", extra={"SmartObjectDefinitionFragment"}})
     ghosts.Tile_ZiplinePole = tile(slots.paths.Tile_ZiplinePole .. "_C", "Tile_ZiplinePole", {off=true})
+    for name, value in pairs(slots.kinds) do
+        if value == "TileDefinition" then
+            ghosts[name] = tile(slots.paths[name] .. "_C", name, {parent=value, actor="SnapTile", variants={{TileDefinitions=array({})}}})
+        end
+    end
 end
 loadSlots()
 local function material(name)
@@ -154,12 +164,24 @@ local function gameRecipe(name, enabled, output, station)
 end
 gameRecipe("Recipe_Bandage", true, bandage, "Hand"); gameRecipe("Recipe_Long", true, long)
 gameRecipe("Recipe_Hearth", true, tile(nil, "Tile_Hearth", {actor="BP_Hearth_C"}), "Build")
-gameRecipe("Recipe_Stool", true, tile(nil, "Tile_Stool", {extra="SmartObjectDefinitionFragment"}))
-gameRecipe("Recipe_Wall", true, tile(nil, "Tile_Wall", {parent="TileDefinition"}))
+gameRecipe("Recipe_Stool", true, tile(nil, "Tile_Stool", {actor="SmartObjectPropBase", extra={"SmartObjectDefinitionFragment"}}))
+gameRecipe("Recipe_Bench", true, tile(nil, "Tile_Bench", {actor="Workbench", extra={"SmartObjectDefinitionFragment", "InventoryFragment_Upgrades"}}))
+gameRecipe("Recipe_Odd", true, tile(nil, "Tile_Odd", {extra={"OddFragment"}}))
+gameRecipe("Recipe_Seed", true, tile(nil, "Tile_Seed", {parent="FoliageDefinition"}))
+local wall = tile(nil, "Tile_Wall", {parent="TileDefinition", actor="SnapTile"})
+gameRecipe("Recipe_Wall", true, wall)
 local pantry = gameRecipe("Recipe_Pantry", false, ghosts.Tile_Pantry)
 for i = 1, 5 do gameRecipe("DEPRECATED_Recipe_" .. i, false, ghosts.Tile_BirdsNest) end
 local library = object("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary", "Library")
-function library:GetPrimaryAssetObjectList(_, result) for i, value in ipairs(all) do result[i] = value end end
+function library:GetPrimaryAssetObjectList(id, result)
+    if id.Name:ToString() == "ConstructionTile" then
+        -- The game can list classes or their defaults.
+        result[1] = wall
+        for name, value in pairs(slots.kinds) do if value == "TileDefinition" then result[#result+1] = ghosts[name]:GetCDO() end end
+        return
+    end
+    for i, value in ipairs(all) do result[i] = value end
+end
 local kismet = object("/Script/Engine.Default__KismetSystemLibrary", "Kismet")
 function kismet:Conv_ObjectToSoftObjectReference(value)
     return {GetWeakPtr=function() return {Get=function() return value end} end}
@@ -224,15 +246,15 @@ refused({output="Camp/Nothing"}, "no mod added the item Camp/Nothing")
 refused({output="Item_Bandage", inputs={["Camp/Table"]=1}, like="Recipe_Bandage"}, "no mod added the item Camp/Table")
 refused({output="Item_Bandage"}, "Recipe_Hearth makes a building, not an item")
 
--- Only plain furniture can be copied, and the reused buildings are not the game's any more.
+-- Blueprint actors cannot be copied, and the reused buildings are not the game's any more.
 local function rejected(like, why)
     local undo = buildings.add(base({id="Bad", name="Bad", like=like})); tick()
     assert(logged(why) and not find("Bad") and find("Camp Table") == slot, why .. table.concat(printed))
     undo(); tick()
 end
-rejected("Tile_Hearth", "Tile_Hearth is not plain furniture")
-rejected("Tile_Stool", "Tile_Stool is not plain furniture")
-rejected("Tile_Wall", "Tile_Wall is not plain furniture")
+rejected("Tile_Hearth", "Tile_Hearth cannot be copied, it uses BP_Hearth_C")
+rejected("Tile_Odd", "Tile_Odd cannot be copied, it has a OddFragment")
+rejected("Tile_Seed", "Tile_Seed cannot be copied, it is a FoliageDefinition")
 rejected("Tile_Pantry", "no game recipe makes the building Tile_Pantry")
 assert(files[slots.path] == "camp/table " .. slot .. "\n", "a refused building took a slot")
 
@@ -242,7 +264,7 @@ assert(not makes(class), "a removed building can still be made")
 for i = 1, 2 do buildings.add({mod="Other", id="B" .. i, name="Other " .. i, like="Tile_Long"}); tick() end
 assert(find("Other 1") ~= slot and find("Other 2") ~= slot)
 local extra = buildings.add({mod="Other", id="B3", name="Other 3", like="Tile_Long"}); tick()
-assert(not find("Other 3") and logged("no unused building left"))
+assert(not find("Other 3") and logged("no unused building of this kind left"))
 extra()
 remove = buildings.add(base()); tick()
 assert(find("Camp Table") == slot and makes(class), "a reinstalled mod lost its slot")
@@ -268,6 +290,37 @@ local function restart()
 end
 restart()
 assert(find("Camp Table") == slot and find("Other 1") == others[1] and find("Other 2") == others[2], "a restart moved a building")
+
+-- Seats and stations take the furniture slots, and keep the parts that make them work.
+local function copyOf(like)
+    local undo = buildings.add({mod="Other", id="B1", name="Other 1", like=like}); tick()
+    local result = ghosts[others[1]]:GetCDO()
+    assert(find("Other 1") == others[1], table.concat(printed))
+    undo(); tick()
+    return result
+end
+local seat = copyOf("Tile_Stool")
+assert(seat.BaseType == kind("SmartObjectPropBase") and #seat.Fragments == 2 and seat.InteractionTiltLimit == "Tile_Stool InteractionTiltLimit")
+local bench = copyOf("Tile_Bench")
+assert(bench.BaseType == kind("Workbench") and #bench.Fragments == 3)
+buildings.add({mod="Other", id="B1", name="Other 1", like="Tile_Long"}); tick()
+
+-- Walls have slots of their own. One that the game's walls cycle to is skipped.
+local probe = slots.order("camp/wall")
+local tiles = {}
+for _, name in ipairs(probe) do if slots.kinds[name] == "TileDefinition" then tiles[#tiles+1] = name end end
+wall:GetCDO().TileDefinitions = array({{TileDefinitions=array({wall, ghosts[tiles[1]]})}})
+buildings.add(base({id="Wall", name="Camp Wall", like="Tile_Wall"})); tick()
+assert(find("Camp Wall") == tiles[2], table.concat(printed))
+local placedWall = ghosts[tiles[2]]:GetCDO()
+assert(placedWall.BaseType == kind("SnapTile") and placedWall.AllowSocketList == "Tile_Wall AllowSocketList" and #placedWall.TileDefinitions == 0
+    and placedWall.StructureData == "Tile_Wall StructureData" and #wall:GetCDO().TileDefinitions == 1)
+assert(ghosts[tiles[1]]:GetCDO().DisplayName:ToString() == tiles[1], "changed a variant")
+restart()
+assert(find("Camp Wall") == tiles[2] and find("Camp Table") == slot, "a restart moved the wall")
+wall:GetCDO().TileDefinitions = array({{TileDefinitions=array({wall, ghosts[tiles[2]]})}})
+restart()
+assert(find("Camp Wall") == tiles[1] and logged(tiles[2] .. " is a variant of Tile_Wall, so this building moved"))
 
 -- A damaged file places nothing.
 local good = files[slots.path]

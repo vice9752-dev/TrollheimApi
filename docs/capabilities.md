@@ -19,7 +19,7 @@ The table lists helpers supplied by the Trollheim kit. UE4SS also exposes engine
 | Flag a mod that everyone in a lobby should have | `api.multiplayer.declare`, `issues`, `stay` and `leave` | `multiplayer::Declaration`. [Multiplayer mods](multiplayer-mods.md) |
 | Add hat, hair and beard colors to the gnome creation screen | `api.cosmetics.addColor` and `colors` | `cosmetics::Color`. [Gnome colors](custom-cosmetics.md) |
 | Add new materials, foods, tools and clothes | `api.items.add` and `list` | `items::Item`. [Items](custom-items.md) |
-| Add plain furniture to the building menu | `api.buildings.add` and `list` | `buildings::Building`. [Buildings](custom-buildings.md) |
+| Add furniture, seats, crafting stations, walls and floors to the building menu | `api.buildings.add` and `list` | `buildings::Building`. [Buildings](custom-buildings.md) |
 | Add recipes for game items, custom items and custom buildings | `api.recipes.add` and `list` | `recipes::Recipe`. [Crafting recipes](custom-recipes.md) |
 | Load mod data with a restored host world | `api.worldData.onReady` or `open`, with Lua values or JSON | `world_data::Client` with ready and leave callbacks and JSON values. [World data](world-data.md) |
 | Find assets, arbitrary actor components or world subsystems | `resolve`, `assets.blueprintClass`, `component`, `worldSubsystem` | Generated names and UE4SS reflection |

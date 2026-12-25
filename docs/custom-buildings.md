@@ -1,8 +1,8 @@
 # Add buildings
 
-Your mod can add new furniture to the building menu with its own name, icon, text and cost.
+Your mod can add new furniture, seats, crafting stations, walls and floors to the building menu with its own name, icon, text and cost.
 
-A building copies its look from plain game furniture, such as a table. Your own models aren't supported yet. Neither are walls, floors, seats, beds, chests, crafting stations and anything else that does more than stand there.
+A building copies a game building, such as a table or a wall, with its look, size and what it does. Your own models aren't supported yet. Neither are buildings with a program of their own, such as beds, chests, storage shelves, fireplaces, anvils and cooking pots. Seats, stations and walls are new here. Copies of a stool and a wall could be placed in a test, but sitting, crafting and floors haven't been tried in the game.
 
 ## Lua
 
@@ -36,12 +36,12 @@ ModRef.OnUnload = function() scope:close() end
 | `id` | Up to 32 letters and digits, starting with a letter. Don't use the ID of one of your items. |
 | `name` | Up to 48 bytes. |
 | `description`, `flavor` | Optional text of up to 240 bytes each. |
-| `like` | The plain game furniture whose icon, model, size and placement rules to copy. |
+| `like` | The game building whose icon, model, size, placement rules and behavior to copy, such as `Tile_Table_1x1_01`, `Tile_Stool_01`, `Tile_Workbench` or `Tile_T_F_Wall`. |
 | `icon` | Optional PNG inside your mod folder. The rules for [item icons](custom-items.md#icons) apply. Defaults to the copied building's icon. |
 
 In the recipe, `output` is your building as `mod/id` and `like` is a game recipe that makes a building. Yours appears in the same menu category and needs the same hammer. `Recipe_T_Fireplace` needs no hammer. `amount` has to stay 1.
 
-`add` returns a function that removes the building, and `api.buildings.list()` lists the buildings added on this PC. If a building can't be added, `UE4SS.log` gives the reason. The [CampFurniture example](../Developer/examples/CampFurniture/Scripts/main.lua) adds a table.
+`add` returns a function that removes the building, and `api.buildings.list()` lists the buildings added on this PC. If a building can't be added, `UE4SS.log` gives the reason. The [CampFurniture example](../Developer/examples/CampFurniture/Scripts/main.lua) adds a table, a stool, a workbench and a wall.
 
 ## C++
 
@@ -58,7 +58,7 @@ table.attach(name, main);
 
 ## Limits, saves and multiplayer
 
-Saves store a building as the ID of a game asset, and mods can't add IDs. Each custom building takes over a game building that players can no longer make. Only three are safe to reuse, so **all mods together can add three buildings**. Each one also uses one of the 31 shared [recipes](custom-recipes.md#limits-saves-and-multiplayer).
+Saves store a building as the ID of a game asset, and mods can't add IDs. Each custom building takes over a game building that players can no longer make. Few are safe to reuse, so **all mods together can add three pieces of furniture, seats or stations, and up to six walls or floors**. The CampFurniture example fills all three furniture places, so remove it before you test your own. Each one also uses one of the 31 shared [recipes](custom-recipes.md#limits-saves-and-multiplayer).
 
 The runtime writes each choice to `Mods/TrollheimRuntime/building-slots.txt`, and a building keeps its asset from then on, even while its mod is uninstalled. **Keep this file when you update or reinstall the runtime.** Without it, placed buildings could turn into other custom buildings.
 

@@ -2,7 +2,7 @@ local wire = require("TrollheimAPI.multiplayer_wire")
 local json = require("TrollheimAPI.world_json")
 local buildings = {}
 local storage = "TrollheimAPI/1/buildings/"
-local maxBuildings = 3
+local maxBuildings = 9
 
 -- Shared variables stay strings for their lifetime. An empty string retires a slot.
 local function put(key, value) ModRef:SetSharedVariable(storage .. key, value) end
@@ -28,7 +28,7 @@ end
 ---@field name string
 ---@field description? string
 ---@field flavor? string Shown in italics below the description.
----@field like string Plain game building to copy the look and size from, such as "Tile_Table_1x1_01".
+---@field like string Game furniture, seat, crafting station, wall or floor to copy, such as "Tile_Table_1x1_01".
 ---@field icon? string PNG in your mod folder, such as "icons/bundle.png". Defaults to the copied building's icon.
 
 local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true}
@@ -41,7 +41,7 @@ local function iconPath(value)
     return true
 end
 
--- Add plain furniture. A recipe with the output "mod/id" puts it in the building menu. Adding the same
+-- Add a building. A recipe with the output "mod/id" puts it in the building menu. Adding the same
 -- mod and ID again replaces it.
 ---@param building TrollheimBuilding
 ---@return fun() remove

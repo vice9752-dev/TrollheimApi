@@ -7,25 +7,60 @@ local live, short = core.live, parts.short
 local copied = {"ItemTags", "AllowAnyPlacementOnThis", "AssetTags", "BlockingTags", "CollisionProfile",
     "InteractableArchetpyeDefinition", "PlacementValidator", "AbilitySets", "GameplayCues", "GridQueryTags",
     "OccupiedSpaceHeight", "OccupiedSpaceRadius", "PreviewActorCues", "StructureMaterial", "BaseType",
-    "FoliageClearanceExtent", "InteractionTiltLimit", "LockRotationOnSnap", "bWillRemoveBlockingResources",
     "StructureData"}
+local copiedByKind = {
+    PlaceablePropDefinition={"FoliageClearanceExtent", "InteractionTiltLimit", "LockRotationOnSnap", "bWillRemoveBlockingResources"},
+    TileDefinition={"AllowSocketList"}
+}
+-- Shared actors that take everything from the definition. Beds, chests and others have Blueprints of their own.
+local actors = {
+    PlaceablePropDefinition={PlaceableProp=true, SmartObjectPropBase=true, Workbench=true},
+    TileDefinition={SnapTile=true}
+}
+local partKinds = {[parts.look]=true, SmartObjectDefinitionFragment=true, InventoryFragment_Upgrades=true}
 
--- Furniture on the shared actor is only data. Beds, chests and stations have actors or parts of their own.
 local function check(building, game)
     local class = assert(game.items[building.like], "no game recipe makes the building " .. building.like)
-    local plain = short(class:GetSuperStruct()) == "PlaceablePropDefinition"
-    local donor = plain and class:GetCDO()
-    plain = plain and short(donor.BaseType) == "PlaceableProp"
-    if plain then
-        for _, part in ipairs(parts.list(donor)) do plain = plain and parts.kind(part) == parts.look end
+    local kind = short(class:GetSuperStruct())
+    local donor = assert(actors[kind] and live(class:GetCDO()), building.like .. " cannot be copied, it is a " .. kind)
+    local actor = short(donor.BaseType)
+    assert(actors[kind][actor], building.like .. " cannot be copied, it uses " .. actor)
+    for _, part in ipairs(parts.list(donor)) do
+        assert(partKinds[parts.kind(part)], building.like .. " cannot be copied, it has a " .. parts.kind(part))
     end
-    assert(plain, building.like .. " is not plain furniture")
-    return donor
+    return donor, kind
 end
 
-local function write(target, building, donor, icon)
+-- Players can cycle a tile through its variants, which have no recipe of their own.
+local function variants()
+    local library = assert(live(StaticFindObject("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary")),
+        "the game's tiles are unavailable")
+    local result, used, count = {}, {}, 0
+    library:GetPrimaryAssetObjectList({Name=FName("ConstructionTile")}, result)
+    for _, entry in ipairs(result) do
+        local asset = type(entry) == "userdata" and entry.get and entry:get() or entry
+        if live(asset) then
+            local name = short(asset)
+            local tile = name:find("^Default__") and asset or asset:GetCDO()
+            name, count = name:gsub("^Default__", ""):gsub("_C$", ""), count + 1
+            tile.TileDefinitions:ForEach(function(_, group)
+                group:get().TileDefinitions:ForEach(function(_, value)
+                    local other = short(value:get()):gsub("_C$", "")
+                    if other ~= name then used[other] = name end
+                end)
+            end)
+        end
+    end
+    assert(count > 0, "the game's tiles are not loaded")
+    return used
+end
+
+local function write(target, building, donor, kind, icon)
     parts.copy(target, donor, icon)
     for _, field in ipairs(copied) do target[field] = donor[field] end
+    for _, field in ipairs(copiedByKind[kind]) do target[field] = donor[field] end
+    -- Cycling a custom wall must not turn it into one of the game's.
+    if kind == "TileDefinition" and #target.TileDefinitions > 0 then target.TileDefinitions:Empty() end
     assert(target.BaseType:GetAddress() == donor.BaseType:GetAddress(), "the building's actor was not saved")
     parts.text(target, building)
     target.bIsEnabled = true
@@ -45,21 +80,29 @@ return function(api, game, manager, report)
         entries[#entries+1] = {key=(building.mod .. "/" .. building.id):lower(), building=building}
     end
     table.sort(entries, function(a, b) return a.key < b.key end)
-    local changed = false
+    local changed, used = false, nil
+    -- Says why the game still needs an asset, or nil.
+    local function needed(name)
+        if game.active[name] then return "the game uses " .. name .. " again" end
+        if slots.kinds[name] ~= "TileDefinition" then return nil end
+        used = used or variants()
+        return used[name] and name .. " is a variant of " .. used[name]
+    end
     for _, entry in ipairs(entries) do
         local ok, reason = pcall(function()
-            entry.donor = check(entry.building, game)
+            entry.donor, entry.kind = check(entry.building, game)
             local name = saved[entry.key]
-            if name and game.active[name] then
+            local why = name and (slots.kinds[name] ~= entry.kind and name .. " is of another kind" or needed(name))
+            if why then
                 -- A game update can bring a building back. The saved ones belong to the game then.
-                report(entry.key, "the game uses " .. name .. " again, so this building moved")
+                report(entry.key, why .. ", so this building moved")
                 name = nil
             end
             if not name then
                 for _, other in ipairs(slots.order(entry.key)) do
-                    if not taken[other] and not game.active[other] then name = other; break end
+                    if slots.kinds[other] == entry.kind and not taken[other] and not needed(other) then name = other; break end
                 end
-                assert(name, "no unused building left, see building-slots.txt")
+                assert(name, "no unused building of this kind left, see building-slots.txt")
                 taken[name], saved[entry.key], changed = true, name, true
             end
             entry.slot = name
@@ -72,11 +115,12 @@ return function(api, game, manager, report)
         if entry.slot then
             local ok, reason = pcall(function()
                 local class = assert(live(api.assets.blueprintClass(slots.paths[entry.slot])), "cannot load " .. entry.slot)
+                assert(short(class:GetSuperStruct()) == entry.kind, entry.slot .. " changed its kind")
                 claimed[entry.slot] = true
                 api.buildings._claim(claimed)
                 local icon, why = parts.icon(manager, slots.mods, entry.building)
                 report(entry.key .. " icon", why)
-                write(class:GetCDO(), entry.building, entry.donor, icon)
+                write(class:GetCDO(), entry.building, entry.donor, entry.kind, icon)
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 placed[entry.key] = class
                 report(entry.key, nil)
