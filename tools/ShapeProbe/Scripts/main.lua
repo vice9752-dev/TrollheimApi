@@ -1,8 +1,8 @@
--- Tests models built while the game runs, in memory. Needs the CampFurniture example.
---   Camp Sail: a triangular wall with a picture on it, through api.buildings with a swapped model.
+-- Tests models built while the game runs, in memory. Uses hat.png.
+--   Camp Sail: a triangular wall, through api.buildings with a swapped model.
 --   Camp Bucket, now named Camp Cone Hat: a hat item whose model is built here. Whoever wears it gets the model.
 --   Camp Nightcap: a hat with a model from the game's files that no item uses.
---   F8: a second cone above your head, made with Geometry Script, to compare how light falls on it.
+--   F8: a row of cones in front of you, one for each material that might take a picture or a color.
 -- F7 reports what every player nearby wears and which test buildings stand nearby. Use a test world.
 -- Risky steps run one at a time. If the game stops in one, the next start skips it (see skipped.txt).
 local api = require("TrollheimAPI")
@@ -101,93 +101,81 @@ local function call(path, values)
 end
 local GEOMETRY = "/Script/GeometryScriptingCore.GeometryScriptLibrary_"
 
--- api.buildings leaves out ArtMeshOverrides, which changes the model for some placements. Only some stations have it.
-local function overrides(name, path)
-    local target = assert(placed(buildingSlots, name), "the runtime has not added it"):GetCDO()
-    local donor = assert(live(api.assets.blueprintClass(path)), "nothing to copy"):GetCDO()
-    out("  %s has %d other models, the original %d", name, #target.ArtMeshOverrides, #donor.ArtMeshOverrides)
-    donor.ArtMeshOverrides:ForEach(function(key, value)
-        local tag, entry = key:get().TagName:ToString(), value:get()
-        local move = entry.LocalTransform.Translation
-        out("  %s uses %s moved %.0f %.0f %.0f", tag, short(resolve(entry.MeshAsset)), move.X, move.Y, move.Z)
-        if #target.ArtMeshOverrides == 0 then
-            save("  adding it")
-            target.ArtMeshOverrides:Add(key:get(), entry)
-        end
-    end)
-    target.ArtMeshOverrides:ForEach(function(key, value)
-        out("  %s now uses %s for %s", name, short(resolve(value:get().MeshAsset)), key:get().TagName:ToString())
-    end)
-end
-
--- Which building pieces can players cycle to?
-local function variants()
-    local result, lines = {}, {}
-    find("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary"):GetPrimaryAssetObjectList({Name=FName("ConstructionTile")}, result)
-    for _, entry in ipairs(result) do
-        local asset = type(entry) == "userdata" and entry.get and entry:get() or entry
-        if live(asset) then
-            local name = short(asset)
-            local tile, groups = name:find("^Default__") and asset or asset:GetCDO(), {}
-            tile.TileDefinitions:ForEach(function(_, group)
-                local names = {}
-                group:get().TileDefinitions:ForEach(function(_, value) names[#names+1] = short(value:get()):gsub("_C$", "") end)
-                groups[#groups+1] = "{" .. table.concat(names, " ") .. "}"
-            end)
-            if #groups > 0 then lines[#lines+1] = ("%s (%s) %s"):format(name, tile.RecipeName:ToString(), table.concat(groups)) end
-        end
-    end
-    table.sort(lines)
-    out("%d tiles, %d with variants: %s", #result, #lines, table.concat(lines, "; "))
-end
-
--- Materials
+-- Materials. Most of the game's take only virtual textures, and a loaded PNG is not one, so models turn black.
+local CANDIDATES = {
+    "/Engine/BasicShapes/BasicShapeMaterial", MATERIALS .. "M_SingleColor", "/Game/Materials/Characters/M_Vallhund_Clothes",
+    "/Engine/EngineMaterials/Widget3DPassThrough_Opaque", "/Engine/Plugins/2D/Paper2D/Content/DefaultSpriteMaterial",
+    "/Paper2D/DefaultSpriteMaterial", MATERIALS .. "M_VertexColorOnly", MATERIALS .. "M_Vallhund_SkeletalMesh", MATERIALS .. "M_Amber",
+    MATERIALS .. "M_Vallhund_Transparent", MATERIALS .. "M_MossUvMapped_LEGACY", "/Engine/MapTemplates/Materials/BasicAsset01",
+    "/Engine/MapTemplates/Materials/BasicAsset03", "/Engine/VREditor/BasicMeshes/M_Floor_01", "/Game/Materials/M_Statue",
+    "/Game/Materials/M_TEMP_01", "/Game/Materials/Placeholder/M_Placeholder", "/Game/Materials/Gym/M_GymMaster",
+    "/Game/Materials/Gym/M_Gym_BarkRough", "/Game/Construction/Materials/Placeholder/M_Rope", "/Game/Construction/Materials/Placeholder/M_Flicker",
+    "/Game/Construction/Actors/Cultivator/Materials/M_Cultivator", "/Game/Construction/Actors/CookingPot/StaticMeshes/M_CookingSurface",
+    "/Game/Construction/StaticMeshes/Cladding/MeshSockets/M_Tiles_004", "/Game/Construction/StaticMeshes/Cladding/FirScales/M_FirScales",
+    "/Game/Blueprints/AI/Characters/CharacterMaterials/M_SimpleCharacterMaterial",
+    "/Game/Characters/Equipment/Clothing/Upper/Outfit01Draeng/Materials/M_Outfit01Draeng",
+    "/Game/Characters/Equipment/Tools/ET_Bucket01/Materials/M_ET_Bucket01", "/Game/Characters/Equipment/Tools/ET_Harp01/Materials/M_Harp01",
+    "/Game/Characters/Equipment/Weapons/Shields/EW_Shield02Big/Materials/M_EW_Shield02Big",
+    "/Game/Characters/Vaesen/Lilvaett/Materials/M_Lilvaett_Loincloth", "/Game/Textures/Gnomes/TEMP/M_PortraitMaterial_TEMP"
+}
+-- These are shown even if no usable picture setting is found.
+local SHOWN = {BasicShapeMaterial=true, M_SingleColor=true, M_Vallhund_Clothes=true, M_VertexColorOnly=true}
+local NAMES = {T={"Texture", "Diffuse", "DiffuseTexture", "ColorTexture", "BaseColorTexture", "BaseColor", "Base Color", "Albedo", "BC", "Color",
+    "MainTexture", "Tex", "SpriteTexture", "SlateUI", "Param", "BaseColorMap", "AlbedoTexture", "Image", "T_Color"},
+    V={"Color", "BaseColor", "Base Color", "Tint", "TintColorAndOpacity", "SingleColor", "Colour", "MainColor", "Param", "Albedo", "ClothColor"}}
+-- Adds the settings of every material in use to the names to try.
 local function settings()
-    local bases, count = {}, 0
+    local known = {T={}, V={}}
+    for letter, list in pairs(NAMES) do for _, name in ipairs(list) do known[letter][name] = true end end
     for _, instance in ipairs(FindAllOf("MaterialInstanceConstant") or {}) do
-        if live(instance) then
-            local names, base, steps = {}, instance, 0
-            while live(base) and steps < 12 and short(base:GetClass()) ~= "Material" do
-                for letter, list in pairs({T="TextureParameterValues", V="VectorParameterValues", S="ScalarParameterValues"}) do
-                    base[list]:ForEach(function(_, value) names[letter .. ":" .. value:get().ParameterInfo.Name:ToString()] = true end)
-                end
-                base, steps = base.Parent, steps + 1
-            end
-            local known = bases[short(base)] or {names={}, count=0, example=short(instance)}
-            for name in pairs(names) do known.names[name] = true end
-            known.count, count, bases[short(base)] = known.count + 1, count + 1, known
+        for letter, field in pairs({T="TextureParameterValues", V="VectorParameterValues"}) do
+            instance[field]:ForEach(function(_, value)
+                local name = value:get().ParameterInfo.Name:ToString()
+                if not known[letter][name] then known[letter][name] = true; NAMES[letter][#NAMES[letter]+1] = name end
+            end)
         end
     end
-    out("%d materials in use", count)
-    for base, known in pairs(bases) do
-        local names = {}
-        for name in pairs(known.names) do names[#names+1] = name end
-        table.sort(names)
-        if base:find("^M_Vallhund") or base:find("^M_Single") or base:find("^M_Vertex") then
-            out("  %s: %d, such as %s: %s", base, known.count, known.example, table.concat(names, " "))
-        end
-    end
-    return bases
+    out("%d picture and %d color settings to try", #NAMES.T, #NAMES.V)
 end
-local function paint(path, name, bases, texture, color)
-    local parent = find(path)
-    save("  making a material from " .. short(parent))
-    local material = assert(live(call("/Script/Engine.KismetMaterialLibrary:CreateDynamicMaterialInstance",
-        {WorldContextObject=manager(), Parent=parent, OptionalName=FName(name), CreationFlags=0})), "no material")
-    keep(material)
-    local set, known = {}, bases[short(parent)]
-    local names = {["T:BaseColor"]=true, ["T:Base Color"]=true, ["V:Color"]=true, ["V:BaseColor"]=true, ["V:Base Color"]=true}
-    for other in pairs(known and known.names or {}) do names[other] = true end
-    for other in pairs(names) do
-        local letter, parameter = other:match("^(.):(.*)$")
-        local plain = parameter:lower()
-        if plain:find("colo") or plain:find("albedo") or plain:find("diffuse") or plain:find("tint") then
-            if letter == "T" and texture then material:SetTextureParameterValue(FName(parameter), texture); set[#set+1] = other
-            elseif letter == "V" and color then material:SetVectorParameterValue(FName(parameter), color); set[#set+1] = other end
+local function looksLikeColor(name)
+    name = name:lower()
+    for _, word in ipairs({"normal", "orm", "ors", "rough", "mask", "frost", "rot", "noise", "detail", "ao", "moss"}) do
+        if name:find(word, 1, true) then return false end
+    end
+    return true
+end
+local ORANGE = {R=1, G=0.2, B=0.01, A=1}
+local swatches = {}
+local function try(path, texture)
+    local short_ = path:match("[^/]*$")
+    local parent = find(path .. "." .. short_)
+    local material = keep((assert(live(call("/Script/Engine.KismetMaterialLibrary:CreateDynamicMaterialInstance",
+        {WorldContextObject=manager(), Parent=parent, OptionalName=FName("ShapeProbe_" .. short_), CreationFlags=0})), "no material")))
+    local seen, usable = {}, 0
+    for _, name in ipairs(NAMES.T) do
+        local current = live(material:K2_GetTextureParameterValue(FName(name)))
+        if current then
+            local ok, virtual = pcall(function() return current.VirtualTextureStreaming end)
+            seen[#seen+1] = ("%s=%s%s"):format(name, short(current), ok and virtual == true and " (virtual)" or ok and virtual == false and "" or " (?)")
+            if ok and virtual == false and texture and looksLikeColor(name) then
+                material:SetTextureParameterValue(FName(name), texture)
+                usable = usable + 1
+            end
         end
     end
-    out("  %s from %s, changed %s", name, short(parent), table.concat(set, ", "))
-    return material
+    for _, name in ipairs(NAMES.V) do
+        local color = material:K2_GetVectorParameterValue(FName(name))
+        if color and (color.R ~= 0 or color.G ~= 0 or color.B ~= 0) then
+            seen[#seen+1] = ("%s=%.2f/%.2f/%.2f"):format(name, color.R, color.G, color.B)
+            if usable == 0 and looksLikeColor(name) then material:SetVectorParameterValue(FName(name), ORANGE) end
+        end
+    end
+    -- A setting that is black by default looks like a missing one.
+    if usable == 0 and SHOWN[short_] then
+        for _, name in ipairs({"Color", "BaseColor", "Base Color", "Tint", "SingleColor"}) do material:SetVectorParameterValue(FName(name), ORANGE) end
+    end
+    out("  %s: %d pictures changed | %s", short_, usable, table.concat(seen, ", "))
+    if (usable > 0 or SHOWN[short_]) and #swatches < 14 then swatches[#swatches+1] = {name=short_, material=material} end
 end
 local function picture(file)
     local path = folder:match("^(.*/)[^/]+$") .. file
@@ -213,7 +201,8 @@ local function lathe(profile, sides)
     end
     return corners, triangles
 end
-local HAT = {{17, -6}, {9, -3}, {7, 8}, {3, 22}, {0.1, 34}}
+-- The face is near 0 and the hair ends near 10.
+local HAT = {{18, 5}, {10, 7}, {9, 13}, {4, 27}, {0.1, 40}}
 local function buildModel(name, material, corners, triangles)
     local class, defaults = find("/Script/Engine.StaticMesh"), find("/Script/Engine.Default__StaticMesh")
     save("  creating " .. name)
@@ -361,35 +350,42 @@ local function watch()
         watch()
     end)
 end
-local function secondCone()
+-- A row of cones in front of the gnome, one for each material. The ones above are made with Geometry Script.
+local function lineUp()
     for _, gnome in ipairs(gnomes) do
         local component = live(gnome.ref:Get())
         local body = component and component:GetFullName():find("SprygGnomePlayer", 1, true) and live(component.MainCustomizationMesh)
-        if body and not live(gnome.second) then
-            gnome.second = hang(body, "/Script/GeometryFramework.DynamicMeshComponent", 45, function(part)
-                fill(assert(live(part:GetDynamicMesh()), "no model to fill"))
-                part:SetMaterial(0, hatMaterial)
-                part:NotifyMeshUpdated()
-            end)
-            out("The second cone floats above %s", short(body:GetOwner()))
+        if body and not gnome.row then
+            gnome.row = true
+            local actor, names = body:GetOwner(), {}
+            for i, swatch in ipairs(swatches) do
+                local size = i == 1 and 1.4 or 1
+                -- The hat model is missing if its step was skipped after a crash.
+                local classes = live(hatModel) and {"/Script/Engine.StaticMeshComponent", "/Script/GeometryFramework.DynamicMeshComponent"}
+                    or {[2]="/Script/GeometryFramework.DynamicMeshComponent"}
+                for level, class in pairs(classes) do
+                    local part = assert(live(actor:AddComponentByClass(find(class), false, {Rotation={X=0, Y=0, Z=0, W=1},
+                        Translation={X=90, Y=(i - (#swatches + 1) / 2) * 42, Z=level * 60 - 80}, Scale3D={X=size, Y=size, Z=size}}, false)), "no component")
+                    part:SetMobility(2)
+                    part:SetCollisionEnabled(0)
+                    if level == 1 then part:SetStaticMesh(hatModel) else fill((assert(live(part:GetDynamicMesh()), "no model to fill"))) end
+                    part:SetMaterial(0, swatch.material)
+                end
+                names[i] = i .. " " .. swatch.name
+            end
+            out("The row has %s", table.concat(names, ", "))
         end
     end
 end
 
 local function apply()
-    guarded("variants", variants)
     guarded(HATS[1].name, giveShape, HATS[1])
     guarded(HATS[2].name, giveShape, HATS[2])
-    local _, bases = guarded("listing materials", settings)
-    bases = type(bases) == "table" and bases or {}
-    risky("workbench models", overrides, "Camp Workbench", "/Game/Data/Construction/Definitions/Stations/Tile_Workbench.Tile_Workbench")
-    local basic = MATERIALS .. "M_Vallhund_Basic.M_Vallhund_Basic"
-    local ok, texture = risky("picture", picture, "CampFurniture/icons/camp-table.png")
-    local painted, sail = risky("sail material", paint, basic, "ShapeProbe_Picture", bases, ok and texture or nil)
-    local orange, stripes = risky("hat picture", picture, "ShapeProbe/hat.png")
-    local colored, cloth = risky("hat material", paint, basic, "ShapeProbe_Cloth", bases, orange and stripes or nil)
-    hatMaterial = colored and cloth or find(basic)
-    risky("sail model", buildSail, painted and sail or hatMaterial)
+    guarded("listing materials", settings)
+    local striped, stripes = risky("hat picture", picture, "ShapeProbe/hat.png")
+    for _, path in ipairs(CANDIDATES) do risky("material " .. path, try, path, striped and stripes or nil) end
+    hatMaterial = assert(swatches[1], "no material can be used").material
+    risky("sail model", buildSail, (swatches[2] or swatches[1]).material)
     local made, model = risky("hat model", function()
         local corners, triangles = lathe(HAT, 16)
         return buildModel("ShapeProbe_Hat", hatMaterial, corners, triangles)
@@ -453,7 +449,7 @@ NotifyOnNewObject("/Script/VallhundGame.OL_CharacterCustomizationComponent", fun
     -- The game is still making it here.
     ExecuteInGameThread(function() guarded("tracking", track, component) end)
 end)
-RegisterKeyBind(Key.F8, function() ExecuteInGameThread(function() risky("second cone", secondCone) end) end)
+RegisterKeyBind(Key.F8, function() ExecuteInGameThread(function() risky("row of cones", lineUp) end) end)
 RegisterKeyBind(Key.F7, function() ExecuteInGameThread(function() guarded("report", report, "F7") end) end)
 scope:defer(api.onPlayerReady(function()
     ExecuteInGameThreadWithDelay(5000, function()

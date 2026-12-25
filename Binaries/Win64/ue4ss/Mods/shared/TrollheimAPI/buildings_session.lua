@@ -59,6 +59,9 @@ local function write(target, building, donor, kind, icon)
     parts.copy(target, donor, icon)
     for _, field in ipairs(copied) do target[field] = donor[field] end
     for _, field in ipairs(copiedByKind[kind]) do target[field] = donor[field] end
+    -- Some stations look or sit differently on a wall.
+    if #target.ArtMeshOverrides > 0 then target.ArtMeshOverrides:Empty() end
+    donor.ArtMeshOverrides:ForEach(function(key, value) target.ArtMeshOverrides:Add(key:get(), value:get()) end)
     -- Cycling a custom wall must not turn it into one of the game's.
     if kind == "TileDefinition" and #target.TileDefinitions > 0 then target.TileDefinitions:Empty() end
     assert(target.BaseType:GetAddress() == donor.BaseType:GetAddress(), "the building's actor was not saved")

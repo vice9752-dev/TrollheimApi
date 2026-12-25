@@ -47,6 +47,14 @@ local function record(data, value)
         data[key] = new
     end})
 end
+local function map(values)
+    local result, order = {}, {}
+    for key, value in pairs(values or {}) do order[#order+1] = {key, value} end
+    function result:ForEach(fn) for _, entry in ipairs(order) do fn({get=function() return entry[1] end}, {get=function() return entry[2] end}) end end
+    function result:Add(key, value) order[#order+1] = {key, value} end
+    function result:Empty() order = {} end
+    return setmetatable(result, {__len=function() return #order end})
+end
 local look = "OL_InventoryFragment_WidgetAppearance"
 local kinds = {}
 local function kind(name) kinds[name] = kinds[name] or object(nil, name); return kinds[name] end
@@ -71,7 +79,7 @@ local function tile(path, name, options)
     local list, parent = {part(look)}, options.parent or "PlaceablePropDefinition"
     for _, extra in ipairs(options.extra or {}) do list[#list+1] = part(extra) end
     local data = {DisplayName=FText(name), Description=FText("d"), GameplayDescription=FText("g"),
-        Fragments=array(list), bIsEnabled=options.off ~= true, BaseType=kind(options.actor or "PlaceableProp")}
+        ArtMeshOverrides=map(options.overrides), Fragments=array(list), bIsEnabled=options.off ~= true, BaseType=kind(options.actor or "PlaceableProp")}
     for _, field in ipairs(settings) do data[field] = name .. " " .. field end
     if parent == "TileDefinition" then
         for _, field in ipairs(propOnly) do data[field] = nil end
@@ -165,7 +173,7 @@ end
 gameRecipe("Recipe_Bandage", true, bandage, "Hand"); gameRecipe("Recipe_Long", true, long)
 gameRecipe("Recipe_Hearth", true, tile(nil, "Tile_Hearth", {actor="BP_Hearth_C"}), "Build")
 gameRecipe("Recipe_Stool", true, tile(nil, "Tile_Stool", {actor="SmartObjectPropBase", extra={"SmartObjectDefinitionFragment"}}))
-gameRecipe("Recipe_Bench", true, tile(nil, "Tile_Bench", {actor="Workbench", extra={"SmartObjectDefinitionFragment", "InventoryFragment_Upgrades"}}))
+gameRecipe("Recipe_Bench", true, tile(nil, "Tile_Bench", {actor="Workbench", extra={"SmartObjectDefinitionFragment", "InventoryFragment_Upgrades"}, overrides={Wall="mesh"}}))
 gameRecipe("Recipe_Odd", true, tile(nil, "Tile_Odd", {extra={"OddFragment"}}))
 gameRecipe("Recipe_Seed", true, tile(nil, "Tile_Seed", {parent="FoliageDefinition"}))
 local wall = tile(nil, "Tile_Wall", {parent="TileDefinition", actor="SnapTile"})
@@ -302,8 +310,9 @@ end
 local seat = copyOf("Tile_Stool")
 assert(seat.BaseType == kind("SmartObjectPropBase") and #seat.Fragments == 2 and seat.InteractionTiltLimit == "Tile_Stool InteractionTiltLimit")
 local bench = copyOf("Tile_Bench")
-assert(bench.BaseType == kind("Workbench") and #bench.Fragments == 3)
+assert(bench.BaseType == kind("Workbench") and #bench.Fragments == 3 and #bench.ArtMeshOverrides == 1)
 buildings.add({mod="Other", id="B1", name="Other 1", like="Tile_Long"}); tick()
+assert(#bench.ArtMeshOverrides == 0, "kept the other look of an earlier copy")
 
 -- Walls have slots of their own. One that the game's walls cycle to is skipped.
 local probe = slots.order("camp/wall")
