@@ -16,7 +16,7 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart | Two mods competing for a slot in the game, multiplayer |
 | Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack | The crafting screen, multiplayer |
 | New tools, clothes and food | Planned | |
-| New furniture (`api.buildings`) | Tested offline. In the game, `tools/BuildingProbe` proved the method: a table was placed, saved and loaded again | The API itself in the game, its icon, removing one, the Pantry and ZiplinePole slots, multiplayer |
+| New furniture (`api.buildings`) | Tested offline. In the game, `tools/BuildingProbe` proved the method: a placed table was still there after a full restart | The API itself in the game, its icon, removing one, the Pantry and ZiplinePole slots, multiplayer |
 | Walls, seats, stations and other buildings | Planned | |
 | New hat and clothing shapes | Planned | |
 
@@ -84,6 +84,6 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 
 ## Next
 
-1. Check `api.buildings` in the game with the CampFurniture example: the icon, a full restart and removing the table.
+1. Check `api.buildings` in the game with the CampFurniture example: `UE4SS.log` should say `1 buildings`. Then check the icon, a full restart and removing the table.
 2. Run a two-player test of mod checks, colors, recipes, items and buildings.
 3. Build the C++ wrappers against the real UE4SS source.
