@@ -85,5 +85,5 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 ## Next
 
 1. Finish checking `api.buildings` with the CampFurniture example: restart the game after placing a table.
-2. Run a two-player test of mod checks, colors, recipes, items and buildings.
+2. Run the two-player test in `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Rebuild the ZIP and reinstall the host together, because both sides need the same files.
 3. Build the C++ wrappers against the real UE4SS source.

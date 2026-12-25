@@ -1,0 +1,95 @@
+TROLLHEIM: GNOMES - TWO-PLAYER MOD TEST
+=======================================
+
+This takes about 20 minutes. One person hosts, the other joins as the guest.
+Nothing here has been tried with two players before, so expect surprises.
+Only install mods from someone you trust.
+
+
+GUEST: INSTALL (once)
+---------------------
+ 1. Close the game. In Steam, right-click Trollheim: Gnomes and choose
+    Manage > Browse local files. Open the inner "TrollheimGnomes" folder,
+    the one with "Binaries", "Content" and "Saved".
+ 2. Copy "Saved\SaveGames" to your desktop as a backup.
+ 3. Download UE4SS for Trollheim Gnomes 4.0.0 from Nexus Mods and extract it
+    into that inner folder:
+    https://www.nexusmods.com/trollheimgnomes/mods/3
+ 4. Extract this ZIP into the same inner folder and let "Binaries" merge.
+ 5. Check that both of these exist:
+      Binaries\Win64\dwmapi.dll
+      Binaries\Win64\ue4ss\Mods\LobbyTest\enabled.txt
+ 6. Start the game. Settings should have a "Mods" tab. If it doesn't, stop
+    here and tell the host.
+ Until you uninstall, don't open your own worlds.
+
+
+HOST: BEFORE YOU START
+----------------------
+ - Use a test world, never your main one.
+ - Carry at least 20 Ground Elder Leaves, and place one Camp Table.
+
+
+PART 1: THE MOD NOTICE (the guest watches)
+------------------------------------------
+ [ ] 1. The guest joins. Once the gnome is in the world, the message
+        "Mods don't match" appears.  >> Take a screenshot.
+ [ ] 2. The guest opens Settings > Mods. The top lists three differences:
+          Missing:            Test A
+          Different version:  Test B (host 2.0.0, yours 1.0.0)
+          Host doesn't have:  Test C
+        Nothing else should be listed.  >> Take a screenshot.
+ [ ] 3. The guest chooses Stay. The list goes away and the game goes on.
+ [ ] 4. The guest quits to the main menu and joins again. The message comes
+        back. In Settings > Mods, choose Leave, then Leave again.
+        The guest lands in the main menu. The host keeps playing.
+ [ ] 5. BOTH press F8 once. This makes the test mods match.
+ [ ] 6. The guest joins again. This time no message appears.
+
+
+PART 2: COLORS, ITEMS AND FURNITURE
+-----------------------------------
+ [ ] 7. If the guest can create a gnome, pick magenta or sky blue for the
+        hat, hair or beard. Each player checks the other one's colors.
+ [ ] 8. The guest looks at the host's Camp Table. It should be a long wooden
+        table, not a bird's nest or something invisible.
+ [ ] 9. The host drops 8 Ground Elder Leaves and the guest picks them up.
+ [ ] 10. The guest crafts a Leaf Bundle by hand (4 leaves).
+ [ ] 11. The guest drops the bundle and the host picks it up. It is still
+         called Leaf Bundle and has the leaf icon. The host drops it again
+         and the guest takes it back.
+ [ ] 12. The guest unpacks the bundle and gets 4 leaves.
+ [ ] 13. The guest places a Camp Table (2 leaves). The host sees it.
+ [ ] 14. The guest removes that table and gets the leaves back. It also
+         disappears for the host.
+ [ ] 15. The guest crafts one more Leaf Bundle and keeps it.
+ [ ] 16. BOTH stand near the host's table and press F9.
+
+
+PART 3: REJOINING
+-----------------
+ [ ] 17. The guest quits to the main menu. The host does too, then loads the
+         same world. The guest joins again.
+ [ ] 18. The guest still has the Leaf Bundle, both gnomes still have their
+         colors, and the host's table is still there.
+ [ ] 19. BOTH press F9 again, then exit through the game's menu. Don't use
+         End Task, because it skips saving.
+
+
+AFTERWARDS
+----------
+ Send the host your screenshots, a note of anything that went wrong with its
+ step number, and this file:
+   Binaries\Win64\ue4ss\Mods\LobbyTest\lobby-test.txt
+ It has times, player counts and mod names, but no player names.
+
+ If the game crashed or a mod didn't load, the host may also ask for
+ Binaries\Win64\ue4ss\UE4SS.log. That one can show your Windows user name.
+
+
+GUEST: UNINSTALL
+----------------
+ Close the game. In Binaries\Win64, delete "dwmapi.dll" and the "ue4ss"
+ folder. If you already used UE4SS for other mods, only delete these from
+ ue4ss\Mods: LobbyTest, GnomeDyes, CampRecipes, CampItems, CampFurniture,
+ TrollheimRuntime, TrollheimModSettings and shared\TrollheimAPI.

@@ -1,5 +1,7 @@
 local api = require("TrollheimAPI")
 local scope = api.scope()
+-- Everyone in a lobby needs this mod, so guests are told if theirs is missing or different.
+scope:defer(api.multiplayer.declare({id="CampRecipes", version="1.0.0", label="Camp Recipes"}))
 
 -- "like" copies the stations and craft time of a game recipe. Bandages can be made by hand.
 scope:defer(api.recipes.add({

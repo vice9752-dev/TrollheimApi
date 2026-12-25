@@ -1,5 +1,7 @@
 local api = require("TrollheimAPI")
 local scope = api.scope()
+-- Everyone in a lobby needs this mod, so guests are told if theirs is missing or different.
+scope:defer(api.multiplayer.declare({id="CampFurniture", version="1.0.0", label="Camp Furniture"}))
 
 -- "like" copies the look and size of plain game furniture. "icon" replaces its picture.
 scope:defer(api.buildings.add({
