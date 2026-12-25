@@ -29,13 +29,13 @@ FORWARD, UP = (1.6, 6.2) if HAT else (0, 0)
 
 # Regions of the picture: center and radius in UV space.
 CAP, UNDER, WART, INSIDE = (0.32, 0.68, 0.31), (0.82, 0.82, 0.17), (0.82, 0.50, 0.10), (0.82, 0.26, 0.05)
-STEM = (0.03, 0.03, 0.60, 0.29)  # left, bottom, width, height
+WOOD = (0.03, 0.03, 0.60, 0.29)  # left, bottom, width, height
 OUTER = [(0, 19.0), (3.6, 18.6), (7.2, 17.2), (10.2, 14.8), (12.6, 11.6), (14.6, 8.4), (17.0, 6.0), (19.6, 4.5),
          (21.6, 3.3), (22.6, 2.0), (22.6, 0.8), (21.7, 0.0)]
 if not HAT:
-    # A seat with a nearly flat top, as wide and high as the game's stool.
-    OUTER = [(0, 26.0), (3.2, 26.0), (6.4, 25.8), (9.2, 25.2), (11.2, 24.1), (12.3, 22.8), (12.6, 21.5), (12.3, 20.5),
-             (11.6, 20.0)]
+    # A seat as wide and high as the game's stool.
+    OUTER = [(0, 30.0), (4.0, 30.0), (8.0, 29.8), (11.6, 29.2), (14.2, 28.1), (15.6, 26.8), (16.0, 25.6), (15.6, 24.7),
+             (14.7, 24.2)]
 WIDE = max(r for r, _ in OUTER)
 # The picture follows the distance along the surface, so it isn't stretched on the steep part.
 ALONG = [0.0]
@@ -104,12 +104,12 @@ for n in range(len(rings) - 1):
     band(rings[n + 1], rings[n], shares[n + 1], shares[n], CAP, True)
 
 # Gills: ridges between the rim and the opening for the head.
-rim, hole = rings[-1], ring(*((9.4, 0.9) if HAT else (4.3, 20.8)), SIDES)
+rim, hole = rings[-1], ring(*((9.4, 0.9) if HAT else (5.2, 24.4)), SIDES)
 deep = []
 for i in range(SIDES):
     angle = 2 * math.pi * (i + 0.5) / SIDES
     deep.append((len(verts), angle))
-    verts.append(point(angle, *((15.6, 3.0) if HAT else (8.0, 21.6))))
+    verts.append(point(angle, *((15.6, 3.0) if HAT else (10.0, 25.6))))
 for i in range(SIDES):
     j, (d, middle) = (i + 1) % SIDES, deep[i]
     s, e = 2 * math.pi * i / SIDES, 2 * math.pi * (i + 1) / SIDES
@@ -127,30 +127,50 @@ if HAT:
     verts.append((0, 0, 12.6))
     close(len(verts) - 1, inner[2], 0.5, INSIDE, False)
 else:
-    def tube(upper, lower, high, low):
-        for i in range(SIDES):
-            j = (i + 1) % SIDES
-            left, right = (STEM[0] + STEM[2] * n / SIDES for n in (i, i + 1))
-            top, bottom = (STEM[1] + STEM[3] * z / 21 for z in (high, low))
-            face([lower[i], lower[j], upper[j], upper[i]], [(left, bottom), (right, bottom), (right, top), (left, top)], STEM)
+    # The stem is cut off short, and three branches carry the cap.
+    cut = ring(4.7, 21.8, SIDES)
+    band(cut, hole, 0.55, 0.62, UNDER, False)
+    verts.append((0, 0, 21.8))
+    close(len(verts) - 1, cut, 0.55, UNDER, False)
 
-    stem = [(4.3, 20.8), (3.9, 17.0), (4.0, 12.0), (4.7, 6.5), (6.1, 2.4), (6.7, 0.6), (6.9, -0.6)]
-    loops = [hole] + [ring(r, z, SIDES) for r, z in stem[1:]]
-    for (upper, lower), ((_, high), (_, low)) in zip(zip(loops, loops[1:]), zip(stem, stem[1:])):
-        tube(upper, lower, high, low)
-    verts.append((0, 0, -0.6))
-    close(len(verts) - 1, loops[-1], 1.0, INSIDE, False)
-    # The skirt has a front and a back, because the game draws only one side of a surface.
-    skirt = [ring(3.8, 17.4, SIDES), ring(4.9, 17.0, SIDES), ring(5.9, 15.7, SIDES)]
-    hem = [ring(r, z, SIDES) for r, z in ((6.5, 13.7), (5.9, 13.4))]
-    for i, corner in enumerate(hem[0] + hem[1]):
-        x, y, z = verts[corner]
-        verts[corner] = (x, y, z + 0.3 * math.sin(5 * 2 * math.pi * i / SIDES))
-    tube(skirt[0], skirt[1], 17.4, 17.0)
-    tube(skirt[1], skirt[2], 17.0, 15.7)
-    tube(skirt[2], hem[0], 15.7, 13.4)
-    tube(hem[0], hem[1], 13.4, 13.2)
-    tube(hem[1], ring(3.8, 15.6, SIDES), 13.2, 15.6)
+    def branch(start, end, thick, thin, strip, low, high, bow):
+        """A round piece of wood between two points, bent a little outward."""
+        start, end = np.array(start, float), np.array(end, float)
+        axis = (end - start) / np.linalg.norm(end - start)
+        side = np.cross(axis, (0.3, 0.2, 1) if abs(axis[2]) < 0.7 else (1, 0.2, 0))
+        side /= np.linalg.norm(side)
+        other, loops, steps, sides = np.cross(axis, side), [], 5, 9
+        out_ = np.array((start[0] + end[0], start[1] + end[1], 0.0))
+        out_ /= np.linalg.norm(out_)
+        for n in range(steps + 1):
+            share = n / steps
+            size = (thick + (thin - thick) * share) * (1 + 0.07 * math.sin(n * 2.4 + strip * 2))
+            at, first = start + (end - start) * share + out_ * bow * math.sin(math.pi * share), len(verts)
+            verts.extend(tuple(at + (side * math.cos(2 * math.pi * i / sides) + other * math.sin(2 * math.pi * i / sides)) * size)
+                         for i in range(sides))
+            loops.append([first + i for i in range(sides)])
+        for n in range(steps):
+            bottom, top = (WOOD[1] + WOOD[3] * (low + (high - low) * m / steps) for m in (n, n + 1))
+            for i in range(sides):
+                j = (i + 1) % sides
+                left, right = (WOOD[0] + WOOD[2] * (strip + m / sides) / 3 for m in (i, i + 1))
+                face([loops[n][i], loops[n][j], loops[n + 1][j], loops[n + 1][i]],
+                     [(left, bottom), (right, bottom), (right, top), (left, top)], WOOD)
+        for loop, at, up in ((loops[0], start, False), (loops[-1], end, True)):
+            verts.append(tuple(at))
+            close(len(verts) - 1, loop, 1.0, INSIDE, up)
+
+    legs = [math.radians(90 + 120 * n) for n in range(3)]
+    for n, angle in enumerate(legs):
+        foot, top = ((r * math.cos(angle), r * math.sin(angle), z) for r, z in ((14.6, -0.8), (7.4, 26.0)))
+        branch(foot, top, 1.75, 2.0, n, 0.0, 1.0, 0.7)
+    # The crossbars go through the legs and stick out a little.
+    for n in range(3):
+        z = 9.5 + 1.6 * n
+        reach = 14.6 - 7.2 * (z + 0.8) / 26.8 + 0.5
+        a, b = (np.array((reach * math.cos(legs[m]), reach * math.sin(legs[m]), z)) for m in (n, (n + 1) % 3))
+        past = (b - a) / np.linalg.norm(b - a) * 2.9
+        branch(a - past, b + past, 1.0, 0.9, n, 0.3, 0.9, 0.0)
 
 
 # Warts sit on the cap and enter it a little.
@@ -169,7 +189,7 @@ def share_at(r):
 
 # Nobody wants to sit on a wart, so the seat has them around the edge.
 warts = [(1.2, 0.4, 2.3)] if HAT else []
-for count, r, size, shift in ((5, 7.4, 2.0, 0.5), (7, 13.2, 1.8, 0.15), (10, 18.6, 1.35, 0.42)) if HAT else ((9, 10.6, 1.15, 0.3),):
+for count, r, size, shift in ((5, 7.4, 2.0, 0.5), (7, 13.2, 1.8, 0.15), (10, 18.6, 1.35, 0.42)) if HAT else ((9, 13.5, 1.4, 0.3),):
     for i in range(count):
         warts.append((r + random.uniform(-0.7, 0.7), 2 * math.pi * (i + shift) / count + random.uniform(-0.12, 0.12),
                       size * random.uniform(0.75, 1.2)))
@@ -262,19 +282,18 @@ image = np.where((d < 1.15)[..., None], wart, image)
 d, a = place(INSIDE)
 image = np.where((d < 1.3)[..., None], mix(hexed("4A2F1F"), hexed("2E1C12"), 1 - d), image)
 if not HAT:
-    # Pale at the top, earth at the foot, with fibers along the stem.
-    across, high = (u - STEM[0]) / STEM[2], (v - STEM[1]) / STEM[3]
-    # The stem's left and right edges meet, so its noise has to repeat.
-    waves = sum(np.sin(2 * math.pi * (n * across + m * high) + p) for n, m, p in ((2, 0.7, 0), (5, -1.3, 1), (9, 2.1, 4))) / 6 + 0.5
-    fibers = 0.5 + 0.5 * np.sin(2 * math.pi * (across * 34 + 0.35 * waves))
-    stem_color = mix(hexed("E8DAB8"), hexed("C4AC7E"), fibers * 0.55 + (fine - 0.5) * 0.5)
-    stem_color = mix(stem_color, hexed("6B4C2E"), (0.34 - high + (waves - 0.5) * 0.25) / 0.3 * 0.85)
-    # Damp earth, higher in some places than in others.
-    dirt = np.sin(2 * math.pi * 3 * across + 1) * 0.03 + np.sin(2 * math.pi * 11 * across) * 0.02
-    stem_color = mix(stem_color, hexed("33241A"), (0.13 + dirt - high + (fine - 0.5) * 0.12) / 0.05)
-    stem_color = mix(stem_color, hexed("8F7348"), np.clip((high - 0.86) / 0.14, 0, 1) * 0.6)
+    # Peeled branches: grain along them, gray where the bark was, damp earth on the feet. Each branch
+    # uses a third of the width and meets itself there, so the noise repeats three times.
+    across, high = (u - WOOD[0]) / WOOD[2], (v - WOOD[1]) / WOOD[3]
+    waves = sum(np.sin(2 * math.pi * (n * across + m * high) + p) for n, m, p in ((3, 1.3, 0), (6, -2.1, 1), (9, 3.4, 4))) / 6 + 0.5
+    grain = 0.5 + 0.5 * np.sin(2 * math.pi * (across * 36 + 0.8 * waves))
+    wood = mix(hexed("9A7549"), hexed("6E4F30"), grain * 0.6 + (fine - 0.5) * 0.5)
+    wood = mix(wood, hexed("5A4A3A"), (waves - 0.55) * 1.6)
+    wood = mix(wood, hexed("4A3322"), np.clip((high - 0.9) / 0.1, 0, 1) * 0.7)
+    dirt = np.sin(2 * math.pi * 3 * across + 1) * 0.02 + np.sin(2 * math.pi * 12 * across) * 0.012
+    wood = mix(wood, hexed("33241A"), (0.09 + dirt - high + (fine - 0.5) * 0.08) / 0.05)
     inside = (across > -0.03) & (across < 1.03) & (high > -0.05) & (high < 1.05)
-    image = np.where(inside[..., None], stem_color, image)
+    image = np.where(inside[..., None], wood, image)
 
 picture = bpy.data.images.new(f"T_{TITLE}", SIZE, SIZE)
 picture.pixels = np.dstack([image, np.ones((SIZE, SIZE))]).astype(np.float32).ravel()
@@ -326,7 +345,7 @@ scene.camera = camera
 camera.data.type = "ORTHO"
 middle = Vector([(max(c[i] for c in world) + min(c[i] for c in world)) / 2 for i in range(3)])
 camera.data.ortho_scale = max(size) / 100 * 1.16
-direction = Vector((0.35, -1, 0.42 if HAT else 0.36)).normalized()
+direction = Vector((0.35, -1, 0.42 if HAT else 0.3)).normalized()
 camera.location = middle + direction
 camera.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
 scene.render.filepath = os.path.join(out, FILE + "-icon.png")

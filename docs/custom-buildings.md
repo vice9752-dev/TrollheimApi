@@ -65,7 +65,7 @@ The runtime writes each choice to `Mods/TrollheimRuntime/building-slots.txt`, an
 
 If the log says that no unused building is left, uninstalled mods may still hold some. Close the game and delete the line of a mod you no longer use. Do this only if none of its buildings stand in any of your worlds.
 
-When a player removes your mod, its placed buildings are expected to turn into the unfinished game building until the mod returns. That hasn't been tested. Never rename `mod` or `id` after release.
+When a player removes your mod, its placed buildings turn into the unused game building behind them. In our test, four custom walls became long wooden stairs. Ask players to remove your buildings first. Never rename `mod` or `id` after release.
 
 Two PCs with different mods can give the same building different assets. With the same mods on both PCs, two players could place, see and remove them. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told when theirs differ.
 

@@ -23,7 +23,7 @@ scope:defer(api.buildings.add({
 
 Everything except the look still comes from the building or hat in `like`. If the model can't be loaded, the copied look stays and `UE4SS.log` gives the reason.
 
-A test hat loaded this way showed its picture and the right light in the game. Hats and buildings that use `model` have only been tested outside the game so far.
+In the game, a hat with its own model sat right on a gnome's head, and a stool with its own model could be placed and sat on. Multiplayer hasn't been tested. Everyone in a lobby needs your mod to see its models.
 
 ## Make the file
 
@@ -52,7 +52,7 @@ So leave the origin where it is and build the hat around it. An opening about 19
 
 ## Buildings
 
-Give the model about the same size as the building you copy, with its origin at the same place. Snapping, sitting and the space it takes up are copied and don't follow your model. For a seat, the height matters most, or gnomes sit in it or above it.
+Give the model about the same size as the building you copy, with its origin at the same place. Snapping, sitting and the space it takes up are copied and don't follow your model. For a seat, the height matters most. On our first stool, which was 4 cm too low, the gnome sat in the air.
 
 To see the sizes, copy `tools/ModelSizes` to the game's `Mods` folder and start the game. After a few seconds, `model-sizes.txt` in that folder lists the size and the lowest corner of every building players can make. Remove the tool afterwards.
 
