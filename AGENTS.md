@@ -92,7 +92,7 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 
 ## Next
 
-1. In `World_195`, press F8 once with `tools/BackpackRepair` and read its `backpack-repair.txt`. Then check that leftovers of the right size can be dropped, and reload and restart with CampClothes. Switch BackpackRepair off afterwards.
+1. Drop a "Leftover Item" that has its right size, and check in the game that CampClothes are still worn in the right colors after a restart. Saves from after a restart list all three as worn. `tools/BackpackRepair` already cleared the three stuck squares in `World_195`: the game refused to remove them (`RemoveItemByInstance` returned false), and emptying the entries worked. Switch it off once a save without them exists.
 2. Try CampGear and CampClothes with two players.
 3. Finish checking `api.buildings` with the CampFurniture example: restart the game after placing a table.
 4. For the next two-player test, use `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py --round N` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Still open: a guest's view of the host's colors, the notice after creating a gnome, and custom recipes other than the examples.
