@@ -13,6 +13,9 @@ Testing/
 CMakeFiles/
 CMakeCache.txt
 *.obj
+# These are 3D models, not compiled code.
+!/tools/**/*.obj
+!/Developer/examples/**/*.obj
 *.pdb
 *.log
 *.dmp
