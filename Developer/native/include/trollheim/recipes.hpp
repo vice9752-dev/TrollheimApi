@@ -16,14 +16,14 @@ struct Input {
 struct Definition {
     std::string mod_id; // Installed mod folder name.
     std::string id;     // Letters and digits. Never rename it.
-    std::string output; // Item to make, such as Item_MossCloak or a custom item as mod/id.
+    std::string output; // Item to make, such as Item_MossCloak or a custom item or building as mod/id.
     std::vector<Input> inputs; // One to five different items.
     std::string like;   // Game recipe whose stations and craft time to use.
     int amount = 1;
     Unlock unlock = Unlock::Start;
 };
 
-// Adds a recipe for a game item or an item from trollheim::items.
+// Adds a recipe for a game item or one from trollheim::items or trollheim::buildings.
 class Recipe {
 public:
     explicit Recipe(const Definition& definition);

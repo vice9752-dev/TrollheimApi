@@ -103,7 +103,7 @@ function manager:AddLoadedAsset(value) kept[value] = true end
 function FindFirstOf(name) return name == "VallhundAssetManager" and manager or nil end
 local function tick(count) for _ = 1, count or 1 do for _, fn in pairs(loops) do fn() end end end
 local session = require("TrollheimAPI.recipes_session")
-local api = {recipes=recipes, items=require("TrollheimAPI.items")}
+local api = {recipes=recipes, items=require("TrollheimAPI.items"), buildings=require("TrollheimAPI.buildings")}
 local stop = session(api)
 tick(3)
 assert(writes == 0, "worked before the game loaded its recipes")

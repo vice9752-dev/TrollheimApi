@@ -16,10 +16,11 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart | Two mods competing for a slot in the game, multiplayer |
 | Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack | The crafting screen, multiplayer |
 | New tools, clothes and food | Planned | |
-| New buildings | In progress, no API yet. In the game, `tools/BuildingProbe` listed a table in the building menu and placed it | Saving, a restart, removing one, multiplayer |
+| New furniture (`api.buildings`) | Tested offline. In the game, `tools/BuildingProbe` proved the method: a table was placed, saved and loaded again | The API itself in the game, its icon, removing one, the Pantry and ZiplinePole slots, multiplayer |
+| Walls, seats, stations and other buildings | Planned | |
 | New hat and clothing shapes | Planned | |
 
-The C++ wrappers for all four have only been compiled against stand-in headers. A real build needs the setup in [developer-quickstart.md](docs/developer-quickstart.md), including a GitHub account linked to Epic Games.
+The C++ wrappers for these have only been compiled against stand-in headers. A real build needs the setup in [developer-quickstart.md](docs/developer-quickstart.md), including a GitHub account linked to Epic Games.
 
 ## Rules
 
@@ -54,9 +55,9 @@ For an unknown part of the game, write a small probe mod first, as in `tools/*Pr
 
 - UE4SS 4.0.0 with Lua 5.4.
 - `Developer/reference.json` describes game build 27233514. The Verified results above come from build 27576488. After a game update, follow [maintaining-the-kit.md](docs/maintaining-the-kit.md).
-- These are stored in saves or shared between PCs, so don't change them: the color name `ModColor_<Slot>_<mod>_<id>`, how `recipes_session.lua` sorts recipes and hashes `mod/id` to choose a slot, and the names and order in `item_slots.lua`.
-- `Mods/TrollheimRuntime/item-slots.txt` in the game folder records which asset each custom item uses. Never delete or overwrite it when installing.
-- C++ mods call `TrollheimAddColorV1`, `TrollheimAddItemV1` and `TrollheimAddRecipeV1`. For an incompatible change, add a `V2` and keep `V1`.
+- These are stored in saves or shared between PCs, so don't change them: the color name `ModColor_<Slot>_<mod>_<id>`, how `recipes_session.lua` sorts recipes and hashes `mod/id` to choose a slot, and the names and order in `item_slots.lua` and `building_slots.lua`.
+- `item-slots.txt` and `building-slots.txt` in the game's `Mods/TrollheimRuntime` record which asset each custom item and building uses. Never delete or overwrite them when installing.
+- C++ mods call `TrollheimAddColorV1`, `TrollheimAddItemV1`, `TrollheimAddBuildingV1` and `TrollheimAddRecipeV1`. For an incompatible change, add a `V2` and keep `V1`.
 
 ## How the runtime is laid out
 
@@ -71,16 +72,18 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 - **Colors:** the gnome collection accepts new entries, and gnomes wear them correctly. The creation screen skips them, so the runtime adds its own buttons.
 - **Recipes:** crafting uses asset IDs, so each custom recipe rewrites one of the 31 disabled `DEPRECATED_Recipe_*` assets. Another 76 recipes are disabled without that prefix. Leave them alone, because an update could bring them back.
 - **Items:** backpacks are saved by the full path of each item's Blueprint class, so a class made at runtime would have nothing to load from. The runtime rewrites unused items instead. Unused means switched off with a display name starting with "DEPRECATED". Recipes alone don't show it: `Item_Staff` only has a deprecated recipe, but gnomes in the world carry it.
-- `items_session.lua` has no timer of its own. `recipes_session.lua` calls it first, because recipes can use custom items.
+- `items_session.lua` and `buildings_session.lua` have no timer of their own. `recipes_session.lua` calls them first, because recipes can use what they add. They share `asset_parts.lua` (parts and icons) and `slot_file.lua` (the saved choices).
 - To write an array of structs, copy an array of the right length from another asset, then change its entries in place. Building one from a Lua table is untested here.
 - **Icons:** the game shows a PNG loaded at runtime once the item's icon field refers to it. `KismetRenderingLibrary:ImportFileAsTexture2D` is in the game's program but not in `reference.json`, which only covers the game's own modules. Loaded textures have no smaller versions, so keep icons near the size they are drawn at.
-- The CampItems picture comes from `Developer/design/leaf-bundle.figcraft`. Export it with `figcraft-cli export --scale 0.5 --out <png> <figcraft>`.
-- **Buildings:** a definition such as `Tile_Table_1x1_01` is an item with a `BaseType` (the actor) and `StructureData` (meshes and sockets). Plain furniture uses the shared `PlaceableProp` actor, so its look is all data. Saves store a placed one as the asset ID `PlaceableProp` / `Default__Tile_<name>_C`. The unused ones have no "DEPRECATED" name and most are still enabled, so only their switched-off recipes show that they are unused.
+- The example pictures come from `Developer/design/*.figcraft`. Export one with `figcraft-cli export --scale 0.5 --out <png> <figcraft>`.
+- **Buildings:** a definition such as `Tile_Table_1x1_01` is an item with a `BaseType` (the actor) and `StructureData` (meshes and sockets). Plain furniture uses the shared `PlaceableProp` actor, so its look is all data. Saves store a placed one as the asset ID `PlaceableProp` / `Default__Tile_<name>_C`. The unused ones have no "DEPRECATED" name and most are still enabled, so only their switched-off recipes show that they are unused. Three can be reused safely. The others (bombs, the boat, `Tile_DwellingHub`) use actors with code of their own.
+- The owner closes the game with End Task, which skips the save on exit. Anything placed since the last autosave is then gone, and that isn't a mod bug. For a save test, ask for a normal exit from the menu.
+- `tools/BuildingProbe` and the CampFurniture example both use `Tile_BirdsNest`. Never enable them together.
 - UE4SS can return an array as a Lua table or as an array object. Handle both.
 - `FindAllOf` took about 23 ms. Don't call it from a timer.
 
 ## Next
 
-1. New buildings. `tools/BuildingProbe` rewrites the unused `Tile_BirdsNest`. Check that a placed table is saved and comes back after a restart, then build `api.buildings` on it.
-2. Run a two-player test of mod checks, colors, recipes and items.
+1. Check `api.buildings` in the game with the CampFurniture example: the icon, a full restart and removing the table.
+2. Run a two-player test of mod checks, colors, recipes, items and buildings.
 3. Build the C++ wrappers against the real UE4SS source.

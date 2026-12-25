@@ -25,7 +25,7 @@ end
 ---@class TrollheimRecipe
 ---@field mod string Installed mod folder name.
 ---@field id string Letters and digits. Never rename it.
----@field output string Item to make, such as "Item_MossCloak" or a custom item as "mod/id".
+---@field output string Item to make, such as "Item_MossCloak", or a custom item or building as "mod/id".
 ---@field amount? integer Defaults to 1.
 ---@field inputs table<string, integer> One to five items and their amounts.
 ---@field like string Game recipe whose stations and craft time to use, such as "Recipe_ImprovisedBandage".
@@ -40,7 +40,7 @@ local function item(value)
 end
 local function amount(value) return math.type(value) == "integer" and value >= 1 and value <= maxAmount end
 
--- Add a recipe for a game item or an item from api.items. Adding the same mod and ID again replaces it.
+-- Add a recipe for a game item, or for one from api.items or api.buildings. Adding the same mod and ID again replaces it.
 ---@param recipe TrollheimRecipe
 ---@return fun() remove
 function recipes.add(recipe)

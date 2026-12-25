@@ -194,6 +194,19 @@ end)
 local pendingItems = TrollheimNativeItems
 TrollheimNativeItems = nil
 for _, item in ipairs(pendingItems or {}) do addItem(item) end
+local function addBuilding(building)
+    if closed then return end
+    local ok, result = pcall(api.buildings.add, building)
+    if ok then scope:defer(result)
+    else print("[TrollheimRuntime] " .. tostring(building.mod) .. ": " .. tostring(result) .. "\n") end
+end
+TrollheimAddBuildingV1 = addBuilding
+scope:defer(function()
+    if TrollheimAddBuildingV1 == addBuilding then TrollheimAddBuildingV1 = nil end
+end)
+local pendingBuildings = TrollheimNativeBuildings
+TrollheimNativeBuildings = nil
+for _, building in ipairs(pendingBuildings or {}) do addBuilding(building) end
 local function addRecipe(recipe)
     if closed then return end
     local ok, result = pcall(api.recipes.add, recipe)
@@ -210,7 +223,7 @@ for _, recipe in ipairs(pendingRecipes or {}) do addRecipe(recipe) end
 do
     local ok, result = pcall(require("TrollheimAPI.recipes_session"), api)
     if ok then scope:defer(result)
-    else print("[TrollheimRuntime] Custom items and recipes unavailable: " .. tostring(result) .. "\n") end
+    else print("[TrollheimRuntime] Custom items, buildings and recipes unavailable: " .. tostring(result) .. "\n") end
 end
 ModRef.OnUnload = function()
     if worldBridge.stop then worldBridge.stop() end

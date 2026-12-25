@@ -175,7 +175,7 @@ package.loaded["TrollheimAPI.diagnostics"] = {count=function() end, timers=funct
     return function(_, fn) local id = {}; loops[id] = fn; return id end, function(id) loops[id] = nil end
 end}
 local function tick() for _ = 1, 3 do for _, fn in pairs(loops) do fn() end end end
-local api = {items=items, recipes=recipes, assets=require("TrollheimAPI.core").api.assets}
+local api = {items=items, buildings=require("TrollheimAPI.buildings"), recipes=recipes, assets=require("TrollheimAPI.core").api.assets}
 local session = require("TrollheimAPI.recipes_session")
 local stop = session(api)
 local function find(title)

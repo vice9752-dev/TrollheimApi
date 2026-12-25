@@ -50,7 +50,8 @@ Each call to `api.observe()`, `api.onPlayerReady()` or `api.watchWorld()` also s
 | [Flag mods for multiplayer](docs/multiplayer-mods.md) | Declare a mod that everyone in a lobby should have. Guests see missing mods and version mismatches. |
 | [Add gnome colors](docs/custom-cosmetics.md) | Add hat, hair and beard colors to the gnome creation screen. |
 | [Add items](docs/custom-items.md) | Add new materials with their own name, icon, text, weight and stack size. |
-| [Add crafting recipes](docs/custom-recipes.md) | Add recipes for game items and custom items. |
+| [Add buildings](docs/custom-buildings.md) | Add new furniture with its own name, icon, text and cost. |
+| [Add crafting recipes](docs/custom-recipes.md) | Add recipes for game items, custom items and custom buildings. |
 | [Save data with a world](docs/world-data.md) | Store data under your mod ID and restore it with the selected world save. |
 
 ### API and development reference
@@ -73,7 +74,7 @@ Each call to `api.observe()`, `api.onPlayerReady()` or `api.watchWorld()` also s
 
 I plan to add this feature after the initial release.
 
-- **Custom content.** Lua and C++ mods will be able to register custom items, buildings and cosmetics. [Gnome colors](docs/custom-cosmetics.md), [materials](docs/custom-items.md) and [recipes](docs/custom-recipes.md) are the first parts.
+- **Custom content.** Lua and C++ mods will be able to register custom items, buildings and cosmetics. [Gnome colors](docs/custom-cosmetics.md), [materials](docs/custom-items.md), [furniture](docs/custom-buildings.md) and [recipes](docs/custom-recipes.md) are the first parts.
 
 ## License
 

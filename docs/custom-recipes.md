@@ -1,8 +1,8 @@
 # Add crafting recipes
 
-Your mod can add recipes that make items already in the game or [items added by mods](custom-items.md). You choose the ingredients, the result and the amount, and name a game recipe whose crafting stations to use. The game's own recipes stay unchanged.
+Your mod can add recipes that make items already in the game or [items](custom-items.md) and [buildings](custom-buildings.md) added by mods. You choose the ingredients, the result and the amount, and name a game recipe whose crafting stations to use. The game's own recipes stay unchanged.
 
-Building recipes aren't supported yet.
+Recipes for the game's own buildings aren't supported.
 
 ## Lua
 
@@ -27,10 +27,10 @@ end
 | --- | --- |
 | `mod` | Your installed mod folder name. |
 | `id` | Up to 32 letters and digits, starting with a letter. |
-| `output` | The item to make. Write a custom item as `mod/id`. |
-| `amount` | How many to make, from 1 to 999. Defaults to 1. |
+| `output` | The item to make. Write a custom item or building as `mod/id`. |
+| `amount` | How many to make, from 1 to 999. Defaults to 1, and stays 1 for a building. |
 | `inputs` | One to five items and their amounts, from 1 to 999. |
-| `like` | A game recipe. Yours appears at the same stations and takes as long to craft. |
+| `like` | A game recipe. Yours appears at the same stations and takes as long to craft. For a building, name a recipe that makes a building. |
 | `unlock` | `start` makes the recipe known from the beginning. `ingredients` uses the game's rule for discovering a recipe by finding all its ingredients. Defaults to `start`. |
 
 `add` returns a function that removes the recipe. `api.recipes.list()` lists the recipes added on this PC. Your recipes appear under **Ungrouped Recipes**.

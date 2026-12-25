@@ -1,0 +1,71 @@
+# Add buildings
+
+Your mod can add new furniture to the building menu with its own name, icon, text and cost.
+
+A building copies its look from plain game furniture, such as a table. Your own models aren't supported yet. Neither are walls, floors, seats, beds, chests, crafting stations and anything else that does more than stand there.
+
+## Lua
+
+Add your buildings when your script starts. Add a [recipe](custom-recipes.md) as well, or players have no way to build it.
+
+```lua
+local api = require("TrollheimAPI")
+local scope = api.scope()
+
+scope:defer(api.buildings.add({
+    mod = "CampFurniture",
+    id = "CampTable",
+    name = "Camp Table",
+    description = "A long table for the whole camp.",
+    like = "Tile_Table_1x1_01",
+    icon = "icons/camp-table.png"
+}))
+scope:defer(api.recipes.add({
+    mod = "CampFurniture",
+    id = "CampTable",
+    output = "CampFurniture/CampTable",
+    inputs = {Item_KirskalLeaf=2},
+    like = "Recipe_T_Fireplace"
+}))
+ModRef.OnUnload = function() scope:close() end
+```
+
+| Field | Value |
+| --- | --- |
+| `mod` | Your installed mod folder name. |
+| `id` | Up to 32 letters and digits, starting with a letter. Don't use the ID of one of your items. |
+| `name` | Up to 48 bytes. |
+| `description`, `flavor` | Optional text of up to 240 bytes each. |
+| `like` | The plain game furniture whose icon, model, size and placement rules to copy. |
+| `icon` | Optional PNG inside your mod folder. The rules for [item icons](custom-items.md#icons) apply. Defaults to the copied building's icon. |
+
+In the recipe, `output` is your building as `mod/id` and `like` is a game recipe that makes a building. Yours appears in the same menu category and needs the same hammer. `Recipe_T_Fireplace` needs no hammer. `amount` has to stay 1.
+
+`add` returns a function that removes the building, and `api.buildings.list()` lists the buildings added on this PC. If a building can't be added, `UE4SS.log` gives the reason. The [CampFurniture example](../Developer/examples/CampFurniture/Scripts/main.lua) adds a table.
+
+## C++
+
+Link your DLL to `Trollheim::Buildings`, include [buildings.hpp](../Developer/native/include/trollheim/buildings.hpp) and keep each building on your mod class. Forward UE4SS's Lua start callback.
+
+```cpp
+trollheim::buildings::Building table{{
+    .mod_id = "CampFurniture", .id = "CampTable", .name = "Camp Table",
+    .like = "Tile_Table_1x1_01", .icon = "icons/camp-table.png"}};
+
+// In your Lua start callback:
+table.attach(name, main);
+```
+
+## Limits, saves and multiplayer
+
+Saves store a building as the ID of a game asset, and mods can't add IDs. Each custom building takes over a game building that players can no longer make. Only three are safe to reuse, so **all mods together can add three buildings**. Each one also uses one of the 31 shared [recipes](custom-recipes.md#limits-saves-and-multiplayer).
+
+The runtime writes each choice to `Mods/TrollheimRuntime/building-slots.txt`, and a building keeps its asset from then on, even while its mod is uninstalled. **Keep this file when you update or reinstall the runtime.** Without it, placed buildings could turn into other custom buildings.
+
+If the log says that no unused building is left, uninstalled mods may still hold some. Close the game and delete the line of a mod you no longer use. Do this only if none of its buildings stand in any of your worlds.
+
+When a player removes your mod, its placed buildings are expected to turn into the unfinished game building until the mod returns. That hasn't been tested. Never rename `mod` or `id` after release.
+
+Two PCs with different mods can give the same building different assets. Custom buildings haven't been tested in multiplayer.
+
+[Guide contents](../README.md)

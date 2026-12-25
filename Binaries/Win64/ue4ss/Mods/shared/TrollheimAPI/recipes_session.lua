@@ -3,6 +3,7 @@
 local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
 local placeItems = require("TrollheimAPI.items_session")
+local placeBuildings = require("TrollheimAPI.buildings_session")
 local live = core.live
 local unlocks = {start=0, ingredients=1}
 
@@ -23,12 +24,15 @@ local function gameRecipes()
 end
 
 local function read(list, claimed)
-    local game = {recipes={}, items={}, pool={}, bySize={}}
+    local game = {recipes={}, items={}, active={}, pool={}, bySize={}}
     for _, recipe in ipairs(list) do
         local name = short(recipe)
         game.recipes[name] = recipe
         local deprecated = name:lower():find("^deprecated_recipe_") ~= nil
         if deprecated and (claimed[name] or not recipe.Enabled) then game.pool[#game.pool+1] = name end
+        if recipe.Enabled and not claimed[name] and live(recipe.OutPutItem) then
+            game.active[itemName(recipe.OutPutItem)] = true
+        end
         -- A rewritten recipe no longer describes the game's own data.
         if not deprecated then
             local output = live(recipe.OutPutItem)
@@ -68,14 +72,21 @@ local function assign(list, pool)
     return result
 end
 
-local function resolve(game, custom, recipe)
+local function resolve(game, custom, buildings, recipe)
     local function item(name)
         if name:find("/", 1, true) then return assert(custom[name:lower()], "no mod added the item " .. name) end
         return assert(game.items[name], "no game recipe uses the item " .. name)
     end
-    local plan = {output=item(recipe.output), inputs={}}
+    local building = buildings[recipe.output:lower()]
+    local plan = {output=building or item(recipe.output), inputs={}}
     plan.like = assert(game.recipes[recipe.like], "the game has no recipe " .. recipe.like)
-    assert(itemName(plan.like.OutPutItem):find("^Item_"), recipe.like .. " makes a building, not an item")
+    local made = itemName(plan.like.OutPutItem)
+    if building then
+        assert(made:find("^Tile_"), recipe.like .. " makes an item, not a building")
+        assert(recipe.amount == 1, "a building recipe makes one building")
+    else
+        assert(made:find("^Item_"), recipe.like .. " makes a building, not an item")
+    end
     for name, amount in pairs(recipe.inputs) do plan.inputs[#plan.inputs+1] = {name=name, class=item(name), amount=amount} end
     table.sort(plan.inputs, function(a, b) return a.name < b.name end)
     plan.shape = assert(game.bySize[#plan.inputs], "no game recipe has " .. #plan.inputs .. " inputs")
@@ -130,6 +141,15 @@ return function(api)
         local ok, custom = pcall(placeItems, api, game, manager, function(key, reason) report("item " .. key, reason) end)
         report("items", not ok and custom or nil)
         custom = ok and custom or {}
+        local built, buildings = pcall(placeBuildings, api, game, manager,
+            function(key, reason) report("building " .. key, reason) end)
+        report("buildings", not built and buildings or nil)
+        buildings = built and buildings or {}
+        for key in pairs(buildings) do
+            local both = custom[key] ~= nil
+            report("building " .. key .. " ID", both and "an item has the same mod and ID" or nil)
+            if both then buildings[key] = nil end
+        end
         local entries, ready = assign(recipes.list(), game.pool), 0
         for name in pairs(claimed) do
             if game.recipes[name] then game.recipes[name].Enabled = false end
@@ -137,7 +157,7 @@ return function(api)
         for _, entry in ipairs(entries) do
             local ok, reason = pcall(function()
                 local slot = assert(entry.slot and game.recipes[entry.slot], "the game has no unused recipe left")
-                local plan = resolve(game, custom, entry.recipe)
+                local plan = resolve(game, custom, buildings, entry.recipe)
                 plan.common, plan.plain = game.common.SpecialItems, game.plain.OtionalAdditionalOutputItems
                 claimed[entry.slot] = true
                 recipes._claim(claimed)
@@ -151,15 +171,14 @@ return function(api)
         end
         revision, sample = current, core.weakObject(list[1])
         samplePath = list[1]:GetFullName():match("%s(.+)$")
-        local count = 0
-        for _ in pairs(custom) do count = count + 1 end
-        log(ready .. " ready, with " .. count .. " custom items")
+        local function count(list) local total = 0; for _ in pairs(list) do total = total + 1 end; return total end
+        log(("%d ready, with %d custom items and %d buildings"):format(ready, count(custom), count(buildings)))
     end
 
     local timer = schedule(1000, function()
-        local recipeSerial, itemSerial = recipes._revision(), api.items._revision()
-        if stopped or not (recipeSerial or itemSerial) then return end
-        local current = (recipeSerial or "") .. "/" .. (itemSerial or "")
+        local serials = {recipes._revision() or "", api.items._revision() or "", api.buildings._revision() or ""}
+        local current = table.concat(serials, "/")
+        if stopped or current == "//" then return end
         if current == revision then
             local object = live(StaticFindObject(samplePath))
             if object and (not sample or core.weakMatches(sample, object)) then return end
