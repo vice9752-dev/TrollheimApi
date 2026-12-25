@@ -76,10 +76,21 @@ local function dye(item, donor)
     return gnome.definition("/Script/Engine.Default__KismetSystemLibrary"):Conv_ObjectToSoftObjectReference(color)
 end
 
-local function write(target, item, donor, icon, color)
+local function sizeOf(donor)
+    for _, part in ipairs(parts.list(donor)) do
+        if parts.kind(part) == dataPart then return ("%dx%d"):format(part.ItemSize.X, part.ItemSize.Y) end
+    end
+end
+
+local function write(target, item, donor, size, icon, color)
     parts.copy(target, donor, icon, function(kind, part)
         if color and kind == wornPart then part.CustomizationParameters = color end
         if kind ~= dataPart then return end
+        if size then
+            local width, height = size:match("^(%d+)x(%d+)$")
+            part.ItemSize.X, part.ItemSize.Y = tonumber(width), tonumber(height)
+            assert(("%dx%d"):format(part.ItemSize.X, part.ItemSize.Y) == size, "the item size was not saved")
+        end
         if item.weight then part.ItemWeight = item.weight end
         if item.stack then part.MaxStackSize = item.stack end
     end)
@@ -94,13 +105,13 @@ local function writeFood(target, item, donor)
     for effect, level in pairs(item.food or {}) do target[effects[effect]] = level end
 end
 
--- Without its mod, a saved item would be a switched-off game item that players cannot drop. Give it a
--- plain form until the mod returns.
-local function writeLeftover(api, game, kind, key, class)
+-- Without its mod, a saved item would be a switched-off game item of another size. Dropping it then removes
+-- some of its squares and leaves the others stuck. Give it a plain form of its own size until the mod returns.
+local function writeLeftover(api, game, kind, key, class, size)
     local donor = gameItem(api, game, kind.leftover):GetCDO()
     local item = {name="Leftover Item", description="It came from a mod that isn't running. I can drop it.",
         flavor=key, weight=0, stack=999}
-    write(class:GetCDO(), item, donor)
+    write(class:GetCDO(), item, donor, size)
     if kind == kinds.food then writeFood(class:GetCDO(), item, donor) end
 end
 
@@ -135,9 +146,9 @@ function session.place(api, game, manager, report)
         local class = load(name)
         if class then class:GetCDO().bIsEnabled = false end
     end
-    local saved, taken, changed = {}, {}, {}
+    local saved, sizes, taken, changed = {}, {}, {}, {}
     for _, kind in pairs(kinds) do
-        saved[kind] = kind.slots.load()
+        saved[kind], sizes[kind] = kind.slots.load()
         for _, name in pairs(saved[kind]) do taken[name] = true end
     end
 
@@ -162,14 +173,23 @@ function session.place(api, game, manager, report)
                     if class and unused(class, claimed, other) then name = other; break end
                 end
                 assert(name, kind.missing)
+                sizes[kind][entry.key] = nil
                 taken[name], saved[kind][entry.key], changed[kind] = true, name, true
             end
-            entry.slot = name
+            -- Backpacks may already hold this item, so it keeps its first size even if the mod copies another.
+            local size = sizes[kind][entry.key]
+            if not size then
+                size = sizeOf(donor)
+                sizes[kind][entry.key], changed[kind] = size, true
+            end
+            report(entry.key .. " size", size ~= sizeOf(donor)
+                and "stays " .. size .. ", because saves may hold it. Use a new id for another size" or nil)
+            entry.slot, entry.size = name, size
         end)
         if not ok then report(entry.key, reason) end
     end
     -- Without a saved choice, the next start could pick another asset for items already in a backpack.
-    for kind in pairs(changed) do kind.slots.save(saved[kind]) end
+    for kind in pairs(changed) do kind.slots.save(saved[kind], sizes[kind]) end
     for _, entry in ipairs(entries) do
         if entry.slot then
             local ok, reason = pcall(function()
@@ -182,7 +202,7 @@ function session.place(api, game, manager, report)
                 local dyed, color = true, nil
                 if entry.item.color then dyed, color = pcall(dye, entry.item, entry.donor) end
                 report(entry.key .. " color", not dyed and color or nil)
-                write(class:GetCDO(), entry.item, entry.donor, icon, dyed and color or nil)
+                write(class:GetCDO(), entry.item, entry.donor, entry.size, icon, dyed and color or nil)
                 if entry.kind == kinds.food then writeFood(class:GetCDO(), entry.item, entry.donor) end
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 class:GetCDO().bIsEnabled = true
@@ -202,7 +222,7 @@ function session.place(api, game, manager, report)
                     if not unused(class, claimed, name) then return end
                     claimed[name] = true
                     api.items._claim(claimed)
-                    writeLeftover(api, game, kind, key, class)
+                    writeLeftover(api, game, kind, key, class, sizes[kind][key])
                     manager:AddLoadedAsset(class, "TrollheimAPI")
                     class:GetCDO().bIsEnabled = true
                 end)

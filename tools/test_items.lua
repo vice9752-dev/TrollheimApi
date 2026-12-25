@@ -77,6 +77,7 @@ local function colorMap(source)
 end
 function StaticConstructObject(class, _, name, _, _, _, _, template)
     local value = object(nil, name:ToString(), {ItemWeight=template.ItemWeight, MaxStackSize=template.MaxStackSize, Icon=template.Icon,
+        ItemSize=template.ItemSize and {X=template.ItemSize.X, Y=template.ItemSize.Y},
         CustomizationSlot=template.CustomizationSlot, CustomizationParameters=template.CustomizationParameters,
         VectorParameters=template.VectorParameters and colorMap(template.VectorParameters)})
     function value:GetClass() return class end
@@ -85,7 +86,7 @@ end
 local function item(path, name, options)
     options = options or {}
     local list = {part("OL_InventoryFragment_WidgetAppearance", {Icon="game icon"}),
-        part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30})}
+        part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30, ItemSize=options.size or {X=2, Y=1}})}
     if options.extra then list[3] = part(options.extra, options.fields) end
     local defaults = record({DisplayName=FText(options.title or name), Description=FText("d"),
         GameplayDescription=FText("g"), ItemTags=name, Fragments=array(list), bIsEnabled=not options.off}, object(nil, "Default__" .. name))
@@ -244,7 +245,7 @@ local bundle = ghosts[slot]
 assert(data(bundle).ItemWeight == 2 and data(bundle).MaxStackSize == 5 and kept[bundle] and bundle:GetCDO().ItemTags == "Item_Rope")
 assert(bundle:GetCDO().Description:ToString() == "" and data(rope).ItemWeight == 3 and data(rope).MaxStackSize == 30, "changed the copied item")
 assert(makes(bundle) and makes(leaf).InputItems.list[1].ItemId == bundle)
-assert(files[slots.path] == "camp/bundle " .. slot .. "\n" and logged("2 ready, with 1 custom items"))
+assert(files[slots.path] == "camp/bundle " .. slot .. " 2x1\n" and logged("2 ready, with 1 custom items"))
 
 -- Icons
 local function look(class) return class:GetCDO().Fragments.list[1].Icon end
@@ -306,7 +307,7 @@ local removeSnack = items.add(base({id="Snack", name="Camp Snack", like="Item_Fo
 tick()
 local blade, snack = assert(find("Camp Sword")), assert(find("Camp Snack"), table.concat(printed))
 assert(slots.paths[blade] and foodSlots.paths[snack] and #ghosts[blade]:GetCDO().Fragments.list == 3)
-assert(files[foodSlots.path] == "camp/snack " .. snack .. "\n" and not files[slots.path]:find("snack"))
+assert(files[foodSlots.path] == "camp/snack " .. snack .. " 2x1\n" and not files[slots.path]:find("snack"))
 local eaten = ghosts[snack]:GetCDO()
 assert(eaten.HungerBuff == 7 and eaten.WarmthBuff == 0 and eaten.NourishedBuff == 2 and eaten.Tier == 2 and eaten.CueTag == "cue2")
 assert(food:GetCDO().HungerBuff == 2 and food:GetCDO().WarmthBuff == 2, "changed the copied food")
@@ -401,30 +402,42 @@ assert(find("Camp Cap") == capSlot and not ghosts[capSlot]:GetCDO().Fragments.li
 items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"}))(); tick()
 
 -- A saved item whose mod is gone becomes something players can drop, even when no mod adds items.
-local cordage = item("/Game/Data/Item/Refined/Item_TwinedRope.Item_TwinedRope_C", "Item_TwinedRope")
+local cordage = item("/Game/Data/Item/Refined/Item_TwinedRope.Item_TwinedRope_C", "Item_TwinedRope", {size={X=2, Y=2}})
+local big = item(nil, "Item_Log", {size={X=3, Y=2}})
+gameRecipe("Recipe_Log", true, leaf, big)
+local function size(class) local value = data(class).ItemSize; return value.X .. "x" .. value.Y end
 local function leftover(name) return ghosts[name]:GetCDO() end
 removeBundle = items.add(base()); tick()
 assert(find("Camp Bundle") == slot)
 removeBundle(); tick()
 assert(leftover(slot).bIsEnabled and leftover(slot).DisplayName:ToString() == "Leftover Item"
-    and leftover(slot).Description:ToString() == "camp/bundle" and data(ghosts[slot]).MaxStackSize == 999, table.concat(printed))
+    and leftover(slot).Description:ToString() == "camp/bundle" and data(ghosts[slot]).MaxStackSize == 999
+    and size(ghosts[slot]) == "2x1", table.concat(printed))
 local free = 0
 for _, name in ipairs(slots.names) do
-    if not files[slots.path]:find(name .. "\n", 1, true) then
+    if not files[slots.path]:find(name .. " ", 1, true) then
         free = free + 1
         assert(not leftover(name).bIsEnabled, "switched on an item nobody saved")
     end
 end
-assert(free > 0 and data(cordage).MaxStackSize == 30, "changed the copied material")
+assert(free > 0 and data(cordage).MaxStackSize == 30 and size(cordage) == "2x2", "changed the copied material")
 items.add(base()); tick()
 assert(find("Camp Bundle") == slot and data(ghosts[slot]).MaxStackSize == 5, "a returning mod did not get its item back")
+-- Saves list the squares an item covers. An update that copies a bigger item must not change them.
+items.add(base({like="Item_Log"})); tick()
+assert(find("Camp Bundle") == slot and size(ghosts[slot]) == "2x1" and size(big) == "3x2" and logged("size: stays 2x1"), table.concat(printed))
+items.add(base()); tick()
+-- An entry from before sizes were kept gets one.
+files[slots.path] = files[slots.path]:gsub("(camp/bundle %S+) 2x1", "%1"); tick()
+items.add(base()); tick()
+assert(files[slots.path]:find("camp/bundle " .. slot .. " 2x1", 1, true), files[slots.path])
 stop()
 local before = {}
 for key, value in pairs(values) do before[key] = value; values[key] = nil end
 loadSlots()
 stop = session(api); tick()
 assert(leftover(slot).DisplayName:ToString() == "Leftover Item" and leftover(slot).bIsEnabled, "leftovers need another mod")
-local jam = files[foodSlots.path] and files[foodSlots.path]:match("(%S+)\n")
+local jam = files[foodSlots.path] and files[foodSlots.path]:match("^%S+ (%S+)")
 assert(not jam or leftover(jam).DisplayName:ToString() == "Leftover Item")
 stop()
 for key, value in pairs(before) do values[key] = value end
@@ -441,6 +454,7 @@ local function refused(why)
     remove()
 end
 files[slots.path] = "camp/bundle Item_Nothing\n"; refused("item-slots.txt is damaged")
+files[slots.path] = "camp/bundle " .. slot .. " 0x2\n"; refused("item-slots.txt is damaged")
 files[slots.path] = good
 broken = "read"; refused("denied")
 broken = "write"; refused("disk full")

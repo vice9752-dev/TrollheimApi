@@ -9,29 +9,36 @@ local mods = source:match("^@(.*/)[^/]+/TrollheimAPI/slot_file%.lua$")
 return function(name, names, paths)
     local slots = {names=names, paths=paths, mods=mods, path=mods and mods .. "TrollheimRuntime/" .. name}
 
+    -- Saves list every backpack square an item covers, so an item's size is kept with its slot.
     ---@return table<string, string> saved Slot name by "mod/id" key.
+    ---@return table<string, string> sizes Size such as "2x1" by key, where it is known.
     function slots.load()
         local file, reason, code = io.open(assert(slots.path, "cannot locate the runtime folder"), "r")
         if not file and code == 2 then file, reason, code = io.open(slots.path .. ".bak", "r") end
         if not file then
             assert(code == 2, reason)
-            return {}
+            return {}, {}
         end
         local text = file:read("a")
         file:close()
-        local saved, used = {}, {}
+        local saved, sizes, used = {}, {}, {}
         for line in assert(text, "cannot read " .. name):gmatch("[^\r\n]+") do
-            local key, slot = line:match("^(%S+) (%S+)$")
+            local key, slot, size = line:match("^(%S+) (%S+) ?(%S*)$")
             -- Guessing would turn saved things into others.
-            assert(key and slots.paths[slot] and not saved[key] and not used[slot], name .. " is damaged: " .. line)
+            assert(key and slots.paths[slot] and not saved[key] and not used[slot]
+                and (size == "" or size:find("^[1-9]%d?x[1-9]%d?$")), name .. " is damaged: " .. line)
             saved[key], used[slot] = slot, true
+            if size ~= "" then sizes[key] = size end
         end
-        return saved
+        return saved, sizes
     end
 
-    function slots.save(saved)
+    function slots.save(saved, sizes)
         local lines = {}
-        for key, slot in pairs(saved) do lines[#lines+1] = key .. " " .. slot end
+        for key, slot in pairs(saved) do
+            local size = sizes and sizes[key]
+            lines[#lines+1] = key .. " " .. slot .. (size and " " .. size or "")
+        end
         table.sort(lines)
         local temp, backup = slots.path .. ".tmp", slots.path .. ".bak"
         local file = assert(io.open(temp, "w"))
