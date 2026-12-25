@@ -727,6 +727,60 @@ def line(thing, amount):
     return np.vstack((amount, amount[rows]))
 
 
+def undershirt(thing, amount, lift=0.4):
+    """Adds a thin layer of the same wool right on the skin. A wide smock can't clear the armpits in every movement,
+    so where the body does come through, this shows instead of skin. Returns how much each point follows each bone."""
+    corners = [corner for corner, whole in zip(skin["triangles"], skin["whole"]) if whole]
+    bm = bmesh.new()
+    verts = [bm.verts.new(point) for point in skin["points"]]
+    for corner in corners:
+        if len(set(corner)) == 3 and not bm.faces.get([verts[n] for n in corner]):
+            bm.faces.new([verts[n] for n in corner])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+    bmesh.ops.delete(bm, geom=[vert for vert in bm.verts if not vert.link_faces], context="VERTS")
+    bmesh.ops.holes_fill(bm, edges=bm.edges, sides=0)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    solid = bpy.data.objects.new("Undershirt", bpy.data.meshes.new("Undershirt"))
+    bm.to_mesh(solid.data)
+    bm.free()
+    scene.collection.objects.link(solid)
+    even = solid.modifiers.new("Even", "REMESH")
+    even.mode, even.voxel_size = "VOXEL", 0.8
+    mesh = bpy.data.meshes.new_from_object(solid.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    # Lay the even points back on the skin, and keep what the smock hides.
+    tree, places, keep = BVHTree.FromPolygons(skin["points"], corners), [], []
+    for vert in mesh.vertices:
+        spot, _, _, away = tree.find_nearest(vert.co)
+        places.append(spot + vert.normal * lift)
+        keep.append(away < 1 and 47 < spot.z < 75 and abs(spot.x) < 21)
+    bm = bmesh.new()
+    bm.from_mesh(thing.data)
+    layer, uv = bm.faces.layers.float["part"], bm.loops.layers.uv.active
+    bm.faces.ensure_lookup_table()
+    wool = [face for face in bm.faces if face[layer] == MAIN][:sum(face[layer] == MAIN for face in bm.faces) // 2]
+    parts = [tuple(loops) for face in wool for loops in ((face.loops[0], face.loops[n], face.loops[n + 1]) for n in range(1, len(face.loops) - 1))]
+    outside = BVHTree.FromPolygons([vert.co for vert in bm.verts], [[loop.vert.index for loop in part] for part in parts])
+    made, used = {}, []
+    for face in mesh.polygons:
+        if not all(keep[n] for n in face.vertices):
+            continue
+        for n in face.vertices:
+            if n not in made:
+                made[n] = bm.verts.new(places[n])
+                used.append(n)
+        new = bm.faces.new([made[n] for n in face.vertices])
+        new.smooth, new[layer] = True, MAIN
+        # It continues the picture of the wool in front of it.
+        part = parts[outside.find_nearest(sum((places[n] for n in face.vertices), Vector()) / len(face.vertices))[2]]
+        for loop in new.loops:
+            where = barycentric_transform(loop.vert.co, *(other.vert.co for other in part), *(Vector((*other[uv].uv, 0)) for other in part))
+            loop[uv].uv = where.xy
+    bm.to_mesh(thing.data)
+    bm.free()
+    bpy.data.objects.remove(solid)
+    return np.vstack((amount, strongest(follow_skin([places[n] for n in used]))))
+
+
 # The game's axes to glTF's: Y is up, and centimeters become meters. The smock itself is in Blender's.
 def matrix(name):
     x, y, z, w = POSE[name]["turn"]
@@ -852,7 +906,7 @@ fit_poses(smock, amount, 40, 0.95)
 amount = strongest(amount)
 fit_poses(smock, amount, 5, 0.5)
 bake(smock)
-amount = line(smock, amount)
+amount = undershirt(smock, line(smock, amount))
 export(smock, names, amount)
 gaps = [(near.find(vert.co)[2], tuple(round(n, 1) for n in vert.co)) for vert in smock.data.vertices]
 icon(smock)
