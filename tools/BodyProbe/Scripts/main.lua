@@ -159,7 +159,7 @@ local function press()
     shown = {}
     if removed > 0 then return log("F6: removed %d pieces", removed) end
     log("F6: measuring")
-    local pawn = assert(core.pawn(core.controller()), "no gnome")
+    local pawn = assert(core.api.pawn(core.api.controller()), "no gnome")
     local wearer
     for _, found in ipairs(FindAllOf("OL_CharacterCustomizationComponent") or {}) do
         local owner = live(found) and live(found:GetOwner())
