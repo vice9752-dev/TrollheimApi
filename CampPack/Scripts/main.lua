@@ -32,7 +32,7 @@ item({
     model="models/toadstool-hat.glb",
     description="An item of clothing.",
     flavor="Keeps the rain off, and most visitors."
-}, {inputs={Item_Chanterelle=1, Item_Moss=4, Item_KirskalLeaf=2}, like="Recipe_ImprovisedBandage"})
+}, {inputs={Item_KirskalLeaf=4, Item_FirTwig=1}, like="Recipe_ImprovisedBandage"})
 
 -- The smock is as warm as the game's thick robe, so it takes wool and a weaver.
 item({
@@ -50,6 +50,6 @@ scope:defer(api.buildings.add({
 }))
 scope:defer(api.recipes.add({
     mod="CampPack", id="BuildRedStool", output="CampPack/RedStool",
-    inputs={Item_FirTwig=3, Item_Chanterelle=1}, like="Recipe_Chair_Granit_01"
+    inputs={Item_FirTwig=3, Item_KirskalLeaf=2}, like="Recipe_Chair_Granit_01"
 }))
 ModRef.OnUnload = function() scope:close() end

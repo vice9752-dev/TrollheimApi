@@ -7,11 +7,11 @@ WHAT'S IN IT
                    Made by hand. Fills you up and keeps you warm.
   Campfire Axe     1 Flint, 1 Fir Twig, 3 Ground Elder Leaves
                    Made by hand. Works like the Flint Axe.
-  Toadstool Hat    1 Chanterelle, 4 Moss, 2 Ground Elder Leaves
+  Toadstool Hat    4 Ground Elder Leaves, 1 Fir Twig
                    Made by hand.
   Camp Smock       4 Soft String, 4 Coarse Fiber, 20 Kaveldun Fluff
                    Made at a weaver. As warm as the game's thick robe.
-  Toadstool Stool  3 Fir Twigs, 1 Chanterelle
+  Toadstool Stool  3 Fir Twigs, 2 Ground Elder Leaves
                    In the building menu under Furniture.
 
   The game may show some ingredients under other names.
