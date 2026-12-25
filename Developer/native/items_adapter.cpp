@@ -6,8 +6,8 @@
 #include <stdexcept>
 
 namespace trollheim::items {
-using detail::icon_path;
 using detail::literal;
+using detail::mod_file;
 
 Item::Item(const Definition& value) {
     const std::string letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
@@ -22,8 +22,10 @@ Item::Item(const Definition& value) {
         throw std::invalid_argument("Expected text of up to 240 bytes");
     if (value.like.size() < 6 || value.like.compare(0, 5, "Item_") != 0 || !valid(value.like, 96, "_"))
         throw std::invalid_argument("Expected a game item such as Item_TwinedRope");
-    if (!value.icon.empty() && !icon_path(value.icon))
+    if (!value.icon.empty() && !mod_file(value.icon, ".png"))
         throw std::invalid_argument("Expected a PNG in your mod folder, such as icons/bundle.png");
+    if (!value.model.empty() && !mod_file(value.model, ".glb"))
+        throw std::invalid_argument("Expected a GLB in your mod folder, such as models/hat.glb");
     if (value.weight && (*value.weight < 0 || *value.weight > 999))
         throw std::invalid_argument("Expected a weight from 0 to 999");
     if (value.stack && (*value.stack < 1 || *value.stack > 999))
@@ -33,6 +35,7 @@ Item::Item(const Definition& value) {
     if (!value.description.empty()) item += ",description=" + literal(value.description);
     if (!value.flavor.empty()) item += ",flavor=" + literal(value.flavor);
     if (!value.icon.empty()) item += ",icon=" + literal(value.icon);
+    if (!value.model.empty()) item += ",model=" + literal(value.model);
     if (value.weight) item += ",weight=" + std::to_string(*value.weight);
     if (value.stack) item += ",stack=" + std::to_string(*value.stack);
     if (value.color) {

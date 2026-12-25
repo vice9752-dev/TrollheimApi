@@ -15,11 +15,12 @@ inline std::string literal(const std::string& text) {
 }
 
 // The path is joined to the mod's folder, so it must not lead out of it.
-inline bool icon_path(const std::string& path) {
+inline bool mod_file(const std::string& path, const std::string& ending) {
     const std::string first = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_";
     if (path.size() > 96 || path.size() < 5) return false;
-    const auto ending = path.substr(path.size() - 4);
-    if (ending != ".png" && ending != ".PNG") return false;
+    auto last = path.substr(path.size() - 4);
+    for (auto& c : last) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    if (last != ending) return false;
     for (std::size_t start = 0; start <= path.size();) {
         const auto end = std::min(path.find('/', start), path.size());
         const auto name = path.substr(start, end - start);

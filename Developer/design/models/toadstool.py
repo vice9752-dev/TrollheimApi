@@ -1,6 +1,9 @@
-"""Builds the toadstool hat: python in Blender, no window.
+"""Builds the toadstool hat or the toadstool stool in Blender, without a window.
 
-blender -b --factory-startup --python-exit-code 1 --python toadstool-hat.py -- OUTPUT_FOLDER
+blender -b --factory-startup --python-exit-code 1 --python toadstool.py -- hat OUTPUT_FOLDER
+blender -b --factory-startup --python-exit-code 1 --python toadstool.py -- stool OUTPUT_FOLDER
+
+Makes a .glb for the game, the .png inside it, a .blend and an icon.
 """
 import math
 import os
@@ -9,19 +12,31 @@ import sys
 
 import bpy
 import numpy as np
+from mathutils import Vector
 
-out = sys.argv[sys.argv.index("--") + 1]
+kind, out = sys.argv[sys.argv.index("--") + 1:]
+HAT = {"hat": True, "stool": False}[kind]
+FILE, TITLE = "toadstool-" + kind, "Toadstool" + kind.capitalize()
 os.makedirs(out, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version = 0
 print("objects before building:", [o.name for o in bpy.data.objects])
 random.seed(7)
 CM, SIDES, SIZE = 0.01, 40, 512
+# The game hangs a hat from a point inside the head, a little behind its middle. The model holds its own
+# distance from there: this far forward and up, in cm.
+FORWARD, UP = (1.6, 6.2) if HAT else (0, 0)
 
 # Regions of the picture: center and radius in UV space.
 CAP, UNDER, WART, INSIDE = (0.32, 0.68, 0.31), (0.82, 0.82, 0.17), (0.82, 0.50, 0.10), (0.82, 0.26, 0.05)
+STEM = (0.03, 0.03, 0.60, 0.29)  # left, bottom, width, height
 OUTER = [(0, 19.0), (3.6, 18.6), (7.2, 17.2), (10.2, 14.8), (12.6, 11.6), (14.6, 8.4), (17.0, 6.0), (19.6, 4.5),
          (21.6, 3.3), (22.6, 2.0), (22.6, 0.8), (21.7, 0.0)]
+if not HAT:
+    # A seat with a nearly flat top, as wide and high as the game's stool.
+    OUTER = [(0, 26.0), (3.2, 26.0), (6.4, 25.8), (9.2, 25.2), (11.2, 24.1), (12.3, 22.8), (12.6, 21.5), (12.3, 20.5),
+             (11.6, 20.0)]
+WIDE = max(r for r, _ in OUTER)
 # The picture follows the distance along the surface, so it isn't stretched on the steep part.
 ALONG = [0.0]
 for (r1, z1), (r2, z2) in zip(OUTER, OUTER[1:]):
@@ -31,9 +46,9 @@ verts, faces, uvs, regions = [], [], [], []
 
 def wave(angle, r):
     """The rim is not a perfect circle, the top is."""
-    k = max(0.0, (r - 10) / 12.6)
+    k = max(0.0, (r / WIDE - 0.44) / 0.56) * (1 if HAT else 0.7)
     return (1 + k * (0.022 * math.sin(3 * angle + 0.6) + 0.012 * math.sin(5 * angle)),
-            k * k * (0.8 * math.sin(3 * angle + 1.1) + 0.45 * math.sin(5 * angle + 2)))
+            k * k * WIDE / 22.6 * (0.8 * math.sin(3 * angle + 1.1) + 0.45 * math.sin(5 * angle + 2)))
 
 
 def point(angle, r, z):
@@ -89,12 +104,12 @@ for n in range(len(rings) - 1):
     band(rings[n + 1], rings[n], shares[n + 1], shares[n], CAP, True)
 
 # Gills: ridges between the rim and the opening for the head.
-rim, hole = rings[-1], ring(12.8, 3.4, SIDES)
+rim, hole = rings[-1], ring(*((9.4, 0.9) if HAT else (4.3, 20.8)), SIDES)
 deep = []
 for i in range(SIDES):
     angle = 2 * math.pi * (i + 0.5) / SIDES
     deep.append((len(verts), angle))
-    verts.append(point(angle, 17.2, 3.4))
+    verts.append(point(angle, *((15.6, 3.0) if HAT else (8.0, 21.6))))
 for i in range(SIDES):
     j, (d, middle) = (i + 1) % SIDES, deep[i]
     s, e = 2 * math.pi * i / SIDES, 2 * math.pi * (i + 1) / SIDES
@@ -104,12 +119,38 @@ for i in range(SIDES):
                             ((hole[i], hole[j], d), (h1, h2, m)), ((hole[j], rim[j], d), (h2, o2, m))):
         face(list(corners), list(coords), UNDER)
 
-# The inside follows the head and is hardly ever seen.
-inner = [hole, ring(12.0, 8.0, SIDES), ring(8.0, 13.6, SIDES)]
-band(inner[1], inner[0], 0.8, 1.0, INSIDE, False)
-band(inner[2], inner[1], 0.5, 0.8, INSIDE, False)
-verts.append((0, 0, 15.6))
-close(len(verts) - 1, inner[2], 0.5, INSIDE, False)
+if HAT:
+    # The inside follows the head and is hardly ever seen.
+    inner = [hole, ring(9.2, 5.0, SIDES), ring(6.5, 10.5, SIDES)]
+    band(inner[1], inner[0], 0.8, 1.0, INSIDE, False)
+    band(inner[2], inner[1], 0.5, 0.8, INSIDE, False)
+    verts.append((0, 0, 12.6))
+    close(len(verts) - 1, inner[2], 0.5, INSIDE, False)
+else:
+    def tube(upper, lower, high, low):
+        for i in range(SIDES):
+            j = (i + 1) % SIDES
+            left, right = (STEM[0] + STEM[2] * n / SIDES for n in (i, i + 1))
+            top, bottom = (STEM[1] + STEM[3] * z / 21 for z in (high, low))
+            face([lower[i], lower[j], upper[j], upper[i]], [(left, bottom), (right, bottom), (right, top), (left, top)], STEM)
+
+    stem = [(4.3, 20.8), (3.9, 17.0), (4.0, 12.0), (4.7, 6.5), (6.1, 2.4), (6.7, 0.6), (6.9, -0.6)]
+    loops = [hole] + [ring(r, z, SIDES) for r, z in stem[1:]]
+    for (upper, lower), ((_, high), (_, low)) in zip(zip(loops, loops[1:]), zip(stem, stem[1:])):
+        tube(upper, lower, high, low)
+    verts.append((0, 0, -0.6))
+    close(len(verts) - 1, loops[-1], 1.0, INSIDE, False)
+    # The skirt has a front and a back, because the game draws only one side of a surface.
+    skirt = [ring(3.8, 17.4, SIDES), ring(4.9, 17.0, SIDES), ring(5.9, 15.7, SIDES)]
+    hem = [ring(r, z, SIDES) for r, z in ((6.5, 13.7), (5.9, 13.4))]
+    for i, corner in enumerate(hem[0] + hem[1]):
+        x, y, z = verts[corner]
+        verts[corner] = (x, y, z + 0.3 * math.sin(5 * 2 * math.pi * i / SIDES))
+    tube(skirt[0], skirt[1], 17.4, 17.0)
+    tube(skirt[1], skirt[2], 17.0, 15.7)
+    tube(skirt[2], hem[0], 15.7, 13.4)
+    tube(hem[0], hem[1], 13.4, 13.2)
+    tube(hem[1], ring(3.8, 15.6, SIDES), 13.2, 15.6)
 
 
 # Warts sit on the cap and enter it a little.
@@ -126,8 +167,9 @@ def share_at(r):
             return (ALONG[i] + (ALONG[i + 1] - ALONG[i]) * (r - r1) / (r2 - r1)) / ALONG[-1]
 
 
-warts = [(1.2, 0.4, 2.3)]
-for count, r, size, shift in ((5, 7.4, 2.0, 0.5), (7, 13.2, 1.8, 0.15), (10, 18.6, 1.35, 0.42)):
+# Nobody wants to sit on a wart, so the seat has them around the edge.
+warts = [(1.2, 0.4, 2.3)] if HAT else []
+for count, r, size, shift in ((5, 7.4, 2.0, 0.5), (7, 13.2, 1.8, 0.15), (10, 18.6, 1.35, 0.42)) if HAT else ((9, 10.6, 1.15, 0.3),):
     for i in range(count):
         warts.append((r + random.uniform(-0.7, 0.7), 2 * math.pi * (i + shift) / count + random.uniform(-0.12, 0.12),
                       size * random.uniform(0.75, 1.2)))
@@ -150,18 +192,18 @@ for r, angle, size in warts:
     verts.append(tuple(base + normal * 0.86 * size * 0.62))
     close(len(verts) - 1, loops[2], 0.4, WART, True)
 
-mesh = bpy.data.meshes.new("SM_ToadstoolHat_Mesh")
-mesh.from_pydata([tuple(c * CM for c in v) for v in verts], [], faces)
+mesh = bpy.data.meshes.new(f"SM_{TITLE}_Mesh")
+mesh.from_pydata([(x * CM, (y - FORWARD) * CM, (z + UP) * CM) for x, y, z in verts], [], faces)
 layer = mesh.uv_layers.new(name="UVMap")
 for polygon, coords in zip(mesh.polygons, uvs):
     for loop, uv in zip(polygon.loop_indices, coords):
         layer.data[loop].uv = uv
 mesh.update()
 assert not mesh.validate(verbose=True), "the mesh had errors"
-hat = bpy.data.objects.new("SM_ToadstoolHat", mesh)
-bpy.context.scene.collection.objects.link(hat)
-bpy.context.view_layer.objects.active = hat
-hat.select_set(True)
+model = bpy.data.objects.new(f"SM_{TITLE}", mesh)
+bpy.context.scene.collection.objects.link(model)
+bpy.context.view_layer.objects.active = model
+model.select_set(True)
 bpy.ops.object.shade_smooth_by_angle(angle=math.radians(65), keep_sharp_edges=False)
 
 # The picture. Each region is painted from its distance and angle to its center.
@@ -200,7 +242,9 @@ d, a = place(CAP)
 cap = mix(hexed("C93023"), hexed("8E1A17"), (d - 0.25) / 0.8 + (soft - 0.5) * 0.5)
 cap = mix(cap, hexed("D9552F"), np.clip(0.34 - d, 0, 1) * 1.3)
 cap = mix(cap, hexed("6E1413"), np.clip((d - 0.93) / 0.07, 0, 1) * 0.55)
-cap = cap * (0.95 + 0.1 * fine)[..., None]
+cap = cap * (0.92 + 0.16 * fine)[..., None]
+# Faint streaks run down from the top.
+cap = mix(cap, hexed("7E1815"), np.clip(np.sin(a * 23 + soft * 5) - 0.35, 0, 1) * np.clip(d - 0.3, 0, 1) * 0.5)
 # A darker ring where each wart enters the cap.
 for r, angle, size in warts:
     along, around = d - share_at(r), (a - angle + math.pi) % (2 * math.pi) - math.pi
@@ -217,23 +261,37 @@ wart = mix(hexed("F4EACD"), hexed("CDB98C"), (d - 0.55) / 0.6 + (fine - 0.5) * 0
 image = np.where((d < 1.15)[..., None], wart, image)
 d, a = place(INSIDE)
 image = np.where((d < 1.3)[..., None], mix(hexed("4A2F1F"), hexed("2E1C12"), 1 - d), image)
+if not HAT:
+    # Pale at the top, earth at the foot, with fibers along the stem.
+    across, high = (u - STEM[0]) / STEM[2], (v - STEM[1]) / STEM[3]
+    # The stem's left and right edges meet, so its noise has to repeat.
+    waves = sum(np.sin(2 * math.pi * (n * across + m * high) + p) for n, m, p in ((2, 0.7, 0), (5, -1.3, 1), (9, 2.1, 4))) / 6 + 0.5
+    fibers = 0.5 + 0.5 * np.sin(2 * math.pi * (across * 34 + 0.35 * waves))
+    stem_color = mix(hexed("E8DAB8"), hexed("C4AC7E"), fibers * 0.55 + (fine - 0.5) * 0.5)
+    stem_color = mix(stem_color, hexed("6B4C2E"), (0.34 - high + (waves - 0.5) * 0.25) / 0.3 * 0.85)
+    # Damp earth, higher in some places than in others.
+    dirt = np.sin(2 * math.pi * 3 * across + 1) * 0.03 + np.sin(2 * math.pi * 11 * across) * 0.02
+    stem_color = mix(stem_color, hexed("33241A"), (0.13 + dirt - high + (fine - 0.5) * 0.12) / 0.05)
+    stem_color = mix(stem_color, hexed("8F7348"), np.clip((high - 0.86) / 0.14, 0, 1) * 0.6)
+    inside = (across > -0.03) & (across < 1.03) & (high > -0.05) & (high < 1.05)
+    image = np.where(inside[..., None], stem_color, image)
 
-picture = bpy.data.images.new("T_ToadstoolHat", SIZE, SIZE)
+picture = bpy.data.images.new(f"T_{TITLE}", SIZE, SIZE)
 picture.pixels = np.dstack([image, np.ones((SIZE, SIZE))]).astype(np.float32).ravel()
-picture.filepath_raw, picture.file_format = os.path.join(out, "toadstool-hat.png"), "PNG"
+picture.filepath_raw, picture.file_format = os.path.join(out, FILE + ".png"), "PNG"
 picture.save()
 
-material = bpy.data.materials.new("M_ToadstoolHat")
+material = bpy.data.materials.new(f"M_{TITLE}")
 material.use_nodes = True
 nodes, links = material.node_tree.nodes, material.node_tree.links
 shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
-shader.inputs["Roughness"].default_value = 0.55
+shader.inputs["Roughness"].default_value = 0.7
 texture = nodes.new("ShaderNodeTexImage")
 texture.image = picture
 links.new(texture.outputs["Color"], shader.inputs["Base Color"])
 mesh.materials.append(material)
 
-world = [hat.matrix_world @ v.co for v in mesh.vertices]
+world = [model.matrix_world @ v.co for v in mesh.vertices]
 size = [round((max(c[i] for c in world) - min(c[i] for c in world)) * 100, 1) for i in range(3)]
 mesh.calc_loop_triangles()
 edges = {}
@@ -242,7 +300,34 @@ for polygon in mesh.polygons:
         edges[key] = edges.get(key, 0) + 1
 print("size in cm:", size, "lowest", round(min(c[2] for c in world) * 100, 2), "triangles:", len(mesh.loop_triangles),
       "open edges:", sum(n == 1 for n in edges.values()), "bad edges:", sum(n > 2 for n in edges.values()))
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "toadstool-hat.blend"))
-bpy.ops.wm.obj_export(filepath=os.path.join(out, "toadstool-hat.obj"), export_selected_objects=True, export_materials=False,
-                      export_triangulated_mesh=True, export_normals=True, export_uv=True)
-bpy.ops.export_scene.gltf(filepath=os.path.join(out, "toadstool-hat.glb"), export_format="GLB", use_selection=True, export_apply=False)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, FILE + ".blend"))
+bpy.ops.export_scene.gltf(filepath=os.path.join(out, FILE + ".glb"), export_format="GLB", use_selection=True, export_apply=False)
+
+# The icon, on a transparent background.
+scene = bpy.context.scene
+scene.render.engine = "BLENDER_EEVEE"
+scene.render.film_transparent = True
+# Blender would write the path of the .blend and more into the icon.
+for setting in dir(scene.render):
+    if setting.startswith("use_stamp"):
+        setattr(scene.render, setting, False)
+scene.render.resolution_x = scene.render.resolution_y = 256
+scene.view_settings.view_transform = "Standard"
+scene.world = bpy.data.worlds.new("World")
+scene.world.use_nodes = True
+scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.42, 0.42, 0.45, 1)
+for turn, energy in (((0.8, 0.1, 0.6), 3.2), ((1.1, 0, -2.2), 0.8)):
+    light = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
+    light.rotation_euler, light.data.energy = turn, energy
+    scene.collection.objects.link(light)
+camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
+scene.collection.objects.link(camera)
+scene.camera = camera
+camera.data.type = "ORTHO"
+middle = Vector([(max(c[i] for c in world) + min(c[i] for c in world)) / 2 for i in range(3)])
+camera.data.ortho_scale = max(size) / 100 * 1.16
+direction = Vector((0.35, -1, 0.42 if HAT else 0.36)).normalized()
+camera.location = middle + direction
+camera.rotation_euler = (-direction).to_track_quat("-Z", "Y").to_euler()
+scene.render.filepath = os.path.join(out, FILE + "-icon.png")
+bpy.ops.render.render(write_still=True)

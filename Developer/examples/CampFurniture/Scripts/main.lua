@@ -20,9 +20,10 @@ scope:defer(api.recipes.add({
     like="Recipe_T_Fireplace"
 }))
 
--- Seats, crafting stations, walls and floors work the same way. These keep the game's pictures.
+-- Seats, crafting stations, walls and floors work the same way. "model" replaces the copied look.
 for _, building in ipairs({
-    {id="CampStool", name="Camp Stool", like="Tile_Stool_01", description="Take the weight off your feet."},
+    {id="CampStool", name="Camp Stool", like="Tile_Stool_01", description="Take the weight off your feet.",
+        icon="icons/toadstool-stool.png", model="models/toadstool-stool.glb"},
     {id="CampWorkbench", name="Camp Workbench", like="Tile_Workbench", description="An Artisan Table that costs two leaves."},
     {id="CampWall", name="Camp Wall", like="Tile_T_F_Wall", description="Keeps the draft out of the camp."}
 }) do

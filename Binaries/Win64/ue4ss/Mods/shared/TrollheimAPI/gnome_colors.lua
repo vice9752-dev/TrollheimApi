@@ -6,6 +6,12 @@ local colors = {collection="/Game/Data/Customization/Gnome/GnomeCustomizationCol
 local function definition(path) return assert(live(StaticFindObject(path)), "missing " .. path) end
 colors.definition = definition
 
+-- Returns the gnome's collection, which the game may not have loaded yet.
+function colors.load()
+    if not live(StaticFindObject(colors.collection)) then LoadAsset(colors.collection) end
+    return definition(colors.collection)
+end
+
 -- Materials take linear light. Hex colors are sRGB.
 function colors.linear(hex)
     local function channel(at)

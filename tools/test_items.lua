@@ -79,6 +79,7 @@ function StaticConstructObject(class, _, name, _, _, _, _, template)
     local value = object(nil, name:ToString(), {ItemWeight=template.ItemWeight, MaxStackSize=template.MaxStackSize, Icon=template.Icon,
         ItemSize=template.ItemSize and {X=template.ItemSize.X, Y=template.ItemSize.Y},
         CustomizationSlot=template.CustomizationSlot, CustomizationParameters=template.CustomizationParameters,
+        CustomizationMesh=template.CustomizationMesh, Mesh=template.Mesh, OverrideMaterial=template.OverrideMaterial,
         VectorParameters=template.VectorParameters and colorMap(template.VectorParameters)})
     function value:GetClass() return class end
     return value
@@ -88,6 +89,7 @@ local function item(path, name, options)
     local list = {part("OL_InventoryFragment_WidgetAppearance", {Icon="game icon"}),
         part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30, ItemSize=options.size or {X=2, Y=1}})}
     if options.extra then list[3] = part(options.extra, options.fields) end
+    if options.world then list[4] = part("OL_InventoryFragment_WorldSettings", {Mesh="game model", OverrideMaterial="game paint"}) end
     local defaults = record({DisplayName=FText(options.title or name), Description=FText("d"),
         GameplayDescription=FText("g"), ItemTags=name, Fragments=array(list), bIsEnabled=not options.off}, object(nil, "Default__" .. name))
     local class = object(path, name .. "_C")
@@ -140,6 +142,7 @@ fails({name="<b>x"}, "expected a name"); fails({description="a\nb"}, "descriptio
 fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, "stack"); for _, bad in ipairs({1, {}, {hunger=8}, {hunger=-1}, {hunger=1.5}, {speed=1}}) do fails({food=bad}, "food effects") end
 for _, bad in ipairs({"red", "#12345", "112233", 1}) do fails({color=bad}, "expected a color like") end
 fails({colour="x"}, "unknown item field")
+for _, bad in ipairs({"x", "x.png", "../x.glb", ".glb", 1}) do fails({model=bad}, "expected model") end
 for _, bad in ipairs({"x", "x.jpg", "../x.png", "a/../x.png", "/x.png", "C:/x.png", "a\\x.png", "a//x.png", ".png", "a/.png", "x .png", 1}) do
     fails({icon=bad}, "expected icon")
 end
@@ -399,6 +402,46 @@ items.add(base({id="Cap", name="Camp Cap", like="Item_Cap"})); tick()
 assert(worn(ghosts[capSlot]) == red, "kept a removed color")
 items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"})); tick()
 assert(find("Camp Cap") == capSlot and not ghosts[capSlot]:GetCDO().Fragments.list[3].CustomizationParameters)
+items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"}))(); tick()
+
+-- A hat can have a model of its own. It also shows when the hat is dropped.
+local models, hatShapes = package.loaded["TrollheimAPI.asset_models"], package.loaded["TrollheimAPI.hats_session"]
+local loadModel, placeHat, mesh, felt, badModel = models.load, hatShapes.place, object(nil, "Mesh"), object(nil, "Felt"), nil
+function mesh:GetMaterial() return felt end
+models.load = function(_, mods, value)
+    if not value.model then return nil end
+    assert(mods:find("/Mods/$") and value.mod == "Camp" and value.model == "models/hat.glb")
+    if badModel == "file" then return nil, "the model is odd" end
+    return {mesh=mesh, reference=kismet:Conv_ObjectToSoftObjectReference(mesh)}
+end
+local gameShape = object(nil, "Shape")
+hatShapes.place = function(_, value, original, model)
+    assert(value.id == "Cap" and original == gameShape and model.mesh == mesh)
+    if badModel == "shape" then error("the hat is not in the list", 0) end
+    return "own shape"
+end
+local felthat = item(nil, "Item_Felt", {extra="InventoryFragment_Customization", world=true, fields={CustomizationSlot={TagName=FName(tag)},
+    CustomizationMesh=kismet:Conv_ObjectToSoftObjectReference(gameShape)}})
+gameRecipe("Recipe_Felt", true, leaf, felthat)
+gameRecipe("Recipe_Shirt", true, leaf, item(nil, "Item_Shirt", {extra="InventoryFragment_Customization",
+    fields={CustomizationSlot={TagName=FName("Customization.Slot.Torso")}}}))
+rejected({like="Item_Shirt", model="models/hat.glb"}, "Item_Shirt is not a hat, and only hats can have their own model")
+rejected({model="models/hat.glb"}, "Item_Rope is not a hat")
+local function hatParts(model)
+    items.add(base({id="Cap", name="Camp Cap", like="Item_Felt", model=model})); tick()
+    local list = ghosts[assert(find("Camp Cap"), table.concat(printed))]:GetCDO().Fragments.list
+    return list[3], list[4]
+end
+local wornPart, worldPart = hatParts("models/hat.glb")
+assert(wornPart.CustomizationMesh == "own shape" and worldPart.Mesh:GetWeakPtr():Get() == mesh
+    and worldPart.OverrideMaterial:GetWeakPtr():Get() == felt, table.concat(printed))
+for problem, why in pairs({file="the model is odd", shape="the hat is not in the list"}) do
+    badModel = problem
+    wornPart, worldPart = hatParts("models/hat.glb")
+    assert(wornPart.CustomizationMesh:GetWeakPtr():Get() == gameShape and worldPart.Mesh == "game model"
+        and worldPart.OverrideMaterial == "game paint" and logged("item camp/cap model: " .. why), "a bad model cost the hat its look")
+end
+models.load, hatShapes.place = loadModel, placeHat
 items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"}))(); tick()
 
 -- A saved item whose mod is gone becomes something players can drop, even when no mod adds items.

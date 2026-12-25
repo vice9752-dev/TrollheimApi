@@ -14,6 +14,15 @@ function parts.list(defaults)
     return list
 end
 
+-- Returns a reference that the game's own fields for icons and models accept.
+function parts.reference(object)
+    local kismet = assert(live(StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")))
+    local reference = kismet:Conv_ObjectToSoftObjectReference(object)
+    local target = live(reference:GetWeakPtr():Get())
+    assert(target and target:GetAddress() == object:GetAddress(), short(object) .. " has no usable reference")
+    return reference
+end
+
 -- Check the file first, so the game never decodes something that is not a reasonable PNG.
 local function checkPng(path)
     local file = assert(io.open(path, "rb"))
@@ -26,7 +35,6 @@ local function checkPng(path)
     assert(size <= maxBytes, "the icon file is larger than 4 MB")
 end
 
--- Returns a reference that the game's own icon field accepts.
 local function loadIcon(manager, mods, item)
     local path = assert(mods, "cannot locate the mods folder") .. item.mod .. "/" .. item.icon
     local texture = live(textures[path])
@@ -39,11 +47,7 @@ local function loadIcon(manager, mods, item)
         manager:AddLoadedAsset(texture, "TrollheimAPI")
         textures[path] = texture
     end
-    local kismet = assert(live(StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")))
-    local reference = kismet:Conv_ObjectToSoftObjectReference(texture)
-    local target = live(reference:GetWeakPtr():Get())
-    assert(target and target:GetAddress() == texture:GetAddress(), "the icon has no usable reference")
-    return reference
+    return parts.reference(texture)
 end
 
 -- Returns the icon to use, or nil and the reason to keep the copied one.

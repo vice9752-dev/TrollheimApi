@@ -2,7 +2,7 @@
 
 Your mod can add new furniture, seats, crafting stations, walls and floors to the building menu with its own name, icon, text and cost.
 
-A building copies a game building, such as a table or a wall, with its look, size and what it does. Your own models aren't supported yet. Neither are buildings with a program of their own, such as beds, chests, storage shelves, fireplaces, anvils and cooking pots. Seats, stations and walls are new here. In the game, a gnome could sit on a copied stool, and a copied workbench and wall could be placed. Crafting at the copied workbench works too. Floors haven't been tried.
+A building copies a game building, such as a table or a wall, with its look, size and what it does. You can give it [your own 3D model](custom-models.md). Buildings with a program of their own can't be copied yet, such as beds, chests, storage shelves, fireplaces, anvils and cooking pots. Seats, stations and walls are new here. In the game, a gnome could sit on a copied stool, and a copied workbench and wall could be placed. Crafting at the copied workbench works too. Floors haven't been tried.
 
 ## Lua
 
@@ -38,10 +38,11 @@ ModRef.OnUnload = function() scope:close() end
 | `description`, `flavor` | Optional text of up to 240 bytes each. |
 | `like` | The game building whose icon, model, size, placement rules and behavior to copy, such as `Tile_Table_1x1_01`, `Tile_Stool_01`, `Tile_Workbench` or `Tile_T_F_Wall`. |
 | `icon` | Optional PNG inside your mod folder. The rules for [item icons](custom-items.md#icons) apply. Defaults to the copied building's icon. |
+| `model` | Optional GLB inside your mod folder. See [Use your own 3D models](custom-models.md). Defaults to the copied building's model. |
 
 In the recipe, `output` is your building as `mod/id` and `like` is a game recipe that makes a building. Yours appears in the same menu category and needs the same hammer. `Recipe_T_Fireplace` needs no hammer. `amount` has to stay 1.
 
-`add` returns a function that removes the building, and `api.buildings.list()` lists the buildings added on this PC. If a building can't be added, `UE4SS.log` gives the reason. The [CampFurniture example](../Developer/examples/CampFurniture/Scripts/main.lua) adds a table, a stool, a workbench and a wall.
+`add` returns a function that removes the building, and `api.buildings.list()` lists the buildings added on this PC. If a building can't be added, `UE4SS.log` gives the reason. The [CampFurniture example](../Developer/examples/CampFurniture/Scripts/main.lua) adds a table, a workbench, a wall and a stool with its own model.
 
 ## C++
 

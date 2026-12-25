@@ -127,7 +127,7 @@ local function fails(changes, why)
     assert(not ok and tostring(reason):find(why, 1, true), tostring(reason))
 end
 fails({mod="../x"}, "folder name"); fails({id="a b"}, "letters and digits"); fails({name=" "}, "expected a name")
-fails({like="Item_Rope"}, "as like"); fails({icon="../x.png"}, "expected icon"); fails({weight=1}, "unknown building field")
+fails({like="Item_Rope"}, "as like"); fails({icon="../x.png"}, "expected icon"); fails({model="x.obj"}, "expected model"); fails({model="../x.glb"}, "expected model"); fails({weight=1}, "unknown building field")
 fails({description="a\nb"}, "description"); fails({flavor=("x"):rep(241)}, "flavor")
 local stale = buildings.add(base({name="Old"}))
 local remove = buildings.add(base())
@@ -313,6 +313,45 @@ local bench = copyOf("Tile_Bench")
 assert(bench.BaseType == kind("Workbench") and #bench.Fragments == 3 and #bench.ArtMeshOverrides == 1)
 buildings.add({mod="Other", id="B1", name="Other 1", like="Tile_Long"}); tick()
 assert(#bench.ArtMeshOverrides == 0, "kept the other look of an earlier copy")
+
+-- A model of its own replaces the main one, and the extra pieces and the look on walls go.
+local importModel, wanted = package.loaded["TrollheimAPI.asset_models"], nil
+local loadModel = importModel.load
+importModel.load = function(_, mods, building)
+    if not building.model then return nil end
+    wanted = mods .. building.mod .. "/" .. building.model
+    if building.model == "bad.glb" then return nil, "the model is odd" end
+    return {reference="own model"}
+end
+local original = {MainMesh="game model", ArtMeshes=array({{MeshAsset="piece"}}), SnapSockets="sockets"}
+local benchData = getmetatable(paths["/R.Recipe_Bench"].OutPutItem:GetCDO())
+-- Unreal copies structs on assignment.
+local function structs(class)
+    local meta = getmetatable(class:GetCDO())
+    local assign = meta.__newindex
+    meta.__newindex = function(value, key, new)
+        if key ~= "StructureData" or type(new) ~= "table" then return assign(value, key, new) end
+        local pieces = {}
+        for i, piece in ipairs(new.ArtMeshes.list) do pieces[i] = piece end
+        meta.__index[key] = {MainMesh=new.MainMesh, ArtMeshes=array(pieces), SnapSockets=new.SnapSockets}
+    end
+end
+benchData.__index.StructureData = original
+structs(ghosts[others[1]])
+local function modeled(model)
+    buildings.add({mod="Other", id="B1", name="Other 1", like="Tile_Bench", model=model}); tick()
+    assert(find("Other 1") == others[1], "a model moved the building")
+    return ghosts[others[1]]:GetCDO()
+end
+local own = modeled("models/bench.glb")
+assert(wanted:find("/Mods/Other/models/bench.glb", 1, true) and own.StructureData.MainMesh == "own model" and own.StructureData.SnapSockets == "sockets")
+assert(#own.StructureData.ArtMeshes == 0 and #own.ArtMeshOverrides == 0 and #own.Fragments == 3)
+assert(original.MainMesh == "game model" and #original.ArtMeshes == 1, "changed the copied building")
+own = modeled("bad.glb")
+assert(own.StructureData.MainMesh == "game model" and #own.StructureData.ArtMeshes == 1 and #own.ArtMeshOverrides == 1
+    and logged("building other/b1 model: the model is odd"), "a bad model cost the building its look")
+importModel.load = loadModel
+buildings.add({mod="Other", id="B1", name="Other 1", like="Tile_Long"}); tick()
 
 -- Walls have slots of their own. One that the game's walls cycle to is skipped.
 local probe = slots.order("camp/wall")

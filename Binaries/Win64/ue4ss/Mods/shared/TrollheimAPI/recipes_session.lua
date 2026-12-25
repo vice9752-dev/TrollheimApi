@@ -4,6 +4,7 @@ local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
 local gameItem = require("TrollheimAPI.game_items")
 local items = require("TrollheimAPI.items_session")
+local hats = require("TrollheimAPI.hats_session")
 local placeBuildings = require("TrollheimAPI.buildings_session")
 local live = core.live
 local unlocks = {start=0, ingredients=1}
@@ -215,5 +216,6 @@ return function(api)
         if stopped then return end
         stopped = true
         cancel(timer)
+        hats.stop()
     end
 end

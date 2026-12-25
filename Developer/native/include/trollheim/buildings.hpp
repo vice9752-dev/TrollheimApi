@@ -13,6 +13,7 @@ struct Definition {
     std::string description;
     std::string flavor; // Shown in italics below the description.
     std::string icon;   // PNG in your mod folder, such as icons/table.png.
+    std::string model;  // GLB in your mod folder, such as models/stool.glb.
 };
 
 // Adds a building. A recipe with the output "mod_id/id" puts it in the building menu.

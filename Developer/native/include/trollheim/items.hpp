@@ -24,6 +24,7 @@ struct Definition {
     std::string description;
     std::string flavor; // Shown in italics below the description.
     std::string icon;   // PNG in your mod folder, such as icons/bundle.png.
+    std::string model;  // GLB in your mod folder, such as models/hat.glb. Only when like is a hat.
     std::optional<int> weight; // Defaults to the copied item's.
     std::optional<int> stack;
     std::optional<unsigned> color; // 0xRRGGBB, only when like is a garment with a color.

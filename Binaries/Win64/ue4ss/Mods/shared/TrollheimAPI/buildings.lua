@@ -1,5 +1,6 @@
 local wire = require("TrollheimAPI.multiplayer_wire")
 local json = require("TrollheimAPI.world_json")
+local modFile = require("TrollheimAPI.mod_file")
 local buildings = {}
 local storage = "TrollheimAPI/1/buildings/"
 local maxBuildings = 9
@@ -30,16 +31,9 @@ end
 ---@field flavor? string Shown in italics below the description.
 ---@field like string Game furniture, seat, crafting station, wall or floor to copy, such as "Tile_Table_1x1_01".
 ---@field icon? string PNG in your mod folder, such as "icons/bundle.png". Defaults to the copied building's icon.
+---@field model? string GLB in your mod folder, such as "models/stool.glb". Defaults to the copied building's model.
 
-local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true}
--- The path is joined to the mod's folder, so it must not lead out of it.
-local function iconPath(value)
-    if type(value) ~= "string" or #value > 96 or not value:lower():find("%.png$") then return false end
-    for name in (value .. "/"):gmatch("(.-)/") do
-        if not name:find("^[%w_][%w_%-%.]*$") then return false end
-    end
-    return true
-end
+local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true, model=true}
 
 -- Add a building. A recipe with the output "mod/id" puts it in the building menu. Adding the same
 -- mod and ID again replaces it.
@@ -56,14 +50,15 @@ function buildings.add(building)
     assert(building.flavor == nil or wire.validText(building.flavor, 240), "expected flavor text of up to 240 bytes")
     assert(type(building.like) == "string" and #building.like <= 96 and building.like:match("^Tile_[%w_]+$"),
         "expected a game building such as Tile_Table_1x1_01 as like")
-    assert(building.icon == nil or iconPath(building.icon), "expected icon as a PNG in your mod folder, such as icons/bundle.png")
+    assert(building.icon == nil or modFile(building.icon, ".png"), "expected icon as a PNG in your mod folder, such as icons/bundle.png")
+    assert(building.model == nil or modFile(building.model, ".glb"), "expected model as a GLB in your mod folder, such as models/stool.glb")
     local key = (building.mod .. "/" .. building.id):lower()
     local list, known = keys(), false
     for _, other in ipairs(list) do known = known or other == key end
     assert(known or #list < maxBuildings, "too many custom buildings")
     local serial = bump()
     put("building/" .. key, json.encode({mod=building.mod, id=building.id, name=building.name, description=building.description,
-        flavor=building.flavor, like=building.like, icon=building.icon, serial=serial}))
+        flavor=building.flavor, like=building.like, icon=building.icon, model=building.model, serial=serial}))
     if not known then list[#list+1] = key; put("index", table.concat(list, " ")) end
     return function()
         local current = get("building/" .. key)

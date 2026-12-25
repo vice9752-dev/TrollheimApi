@@ -5,8 +5,11 @@ local live = core.live
 local parts = require("TrollheimAPI.asset_parts")
 local gameItem = require("TrollheimAPI.game_items")
 local gnome = require("TrollheimAPI.gnome_colors")
+local models = require("TrollheimAPI.asset_models")
+local hats = require("TrollheimAPI.hats_session")
 local short = parts.short
 local dataPart, wornPart = "OL_ItemFragment_InventoryData", "InventoryFragment_Customization"
+local worldPart = "OL_InventoryFragment_WorldSettings"
 -- Materials and tools share the unused items. Foods have their own.
 local kinds = {
     item={slots=require("TrollheimAPI.item_slots"), leftover="Item_TwinedRope",
@@ -15,7 +18,7 @@ local kinds = {
         missing="the game has no unused food left"}
 }
 -- Copying these parts was tested in the game. Bows, instruments, stews and gliders have others.
-local common = {dataPart, parts.look, "OL_InventoryFragment_WorldSettings", "InventoryFragment_VisualRepresentation"}
+local common = {dataPart, parts.look, worldPart, "InventoryFragment_VisualRepresentation"}
 kinds.item.parts = {InventoryFragment_Abilities=true, InventoryFragment_CompatibleItem=true, InventoryFragment_CombatEffects=true,
     [wornPart]=true, InventoryFragment_EffectConfigurators=true}
 kinds.food.parts = {InventoryFragment_SimpleProcessing=true}
@@ -38,11 +41,11 @@ end
 local function resolve(reference)
     return live(gnome.definition("/Script/Engine.Default__KismetSystemLibrary"):LoadAsset_Blocking(reference))
 end
--- Returns the slot and the color of a garment, or nil.
+-- Returns the slot, the color and the shape of a garment, or nil.
 local function garment(donor)
     for _, part in ipairs(parts.list(donor)) do
         if parts.kind(part) == wornPart then
-            return part.CustomizationSlot.TagName:ToString(), resolve(part.CustomizationParameters)
+            return part.CustomizationSlot.TagName:ToString(), resolve(part.CustomizationParameters), resolve(part.CustomizationMesh)
         end
     end
 end
@@ -62,18 +65,33 @@ local function check(api, item, game)
         local _, color = garment(class:GetCDO())
         assert(color, item.like .. " has no color to change")
     end
+    assert(not item.model or garment(class:GetCDO()) == hats.tag, item.like .. " is not a hat, and only hats can have their own model")
     return class:GetCDO(), kind
 end
 
 -- Returns a reference to the garment's own color. Gnomes and other players look it up by its name.
 local function dye(item, donor)
-    if not live(StaticFindObject(gnome.collection)) then LoadAsset(gnome.collection) end
-    local collection = gnome.definition(gnome.collection)
+    local collection = gnome.load()
     local tag, original = garment(donor)
     local name = ("ModCloth_%s_%s_%s"):format(tag:match("[^.]*$"), item.mod, item.id)
     local color = gnome.install(collection, name, tag, gnome.linear(item.color),
         function(_, asset) return asset:GetAddress() == original:GetAddress() end)
     return gnome.definition("/Script/Engine.Default__KismetSystemLibrary"):Conv_ObjectToSoftObjectReference(color)
+end
+
+-- Returns the hat's shape with its model, or nil and the reason to keep the copied look.
+local function shape(manager, item, donor)
+    local model, why = models.load(manager, kinds.item.slots.mods, item)
+    if not model then return nil, why end
+    local ok, result = pcall(function()
+        local _, _, original = garment(donor)
+        model.shape = hats.place(manager, item, original, model)
+        local paint = live(model.mesh:GetMaterial(0))
+        model.paint = paint and parts.reference(paint)
+        return model
+    end)
+    if ok then return result end
+    return nil, result
 end
 
 local function sizeOf(donor)
@@ -82,9 +100,15 @@ local function sizeOf(donor)
     end
 end
 
-local function write(target, item, donor, size, icon, color)
+local function write(target, item, donor, size, icon, color, model)
     parts.copy(target, donor, icon, function(kind, part)
         if color and kind == wornPart then part.CustomizationParameters = color end
+        if model and kind == wornPart then part.CustomizationMesh = model.shape end
+        -- A dropped hat lies in the world with these.
+        if model and kind == worldPart then
+            part.Mesh = model.reference
+            if model.paint then part.OverrideMaterial = model.paint end
+        end
         if kind ~= dataPart then return end
         if size then
             local width, height = size:match("^(%d+)x(%d+)$")
@@ -202,7 +226,9 @@ function session.place(api, game, manager, report)
                 local dyed, color = true, nil
                 if entry.item.color then dyed, color = pcall(dye, entry.item, entry.donor) end
                 report(entry.key .. " color", not dyed and color or nil)
-                write(class:GetCDO(), entry.item, entry.donor, entry.size, icon, dyed and color or nil)
+                local model, problem = shape(manager, entry.item, entry.donor)
+                report(entry.key .. " model", problem)
+                write(class:GetCDO(), entry.item, entry.donor, entry.size, icon, dyed and color or nil, model)
                 if entry.kind == kinds.food then writeFood(class:GetCDO(), entry.item, entry.donor) end
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 class:GetCDO().bIsEnabled = true

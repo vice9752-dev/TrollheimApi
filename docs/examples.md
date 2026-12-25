@@ -12,7 +12,7 @@ I included ten Lua mods and four prebuilt C++ mods in the Developer Kit. To run 
 | [GnomeDyes](../Developer/examples/GnomeDyes/Scripts/main.lua) | Create a world and look for magenta and sky blue on the Hair, Luva and Beard pages. [Gnome colors](custom-cosmetics.md) |
 | [CampItems](../Developer/examples/CampItems/Scripts/main.lua) | Craft a Leaf Bundle from four Ground Elder Leaves (`Item_KirskalLeaf`), then unpack it. [Items](custom-items.md) |
 | [CampGear](../Developer/examples/CampGear/Scripts/main.lua) | Craft a Camp Snack and a Camp Axe, each from two Ground Elder Leaves. Eat the snack and chop with the axe. [Items](custom-items.md#food) |
-| [CampClothes](../Developer/examples/CampClothes/Scripts/main.lua) | Craft an amber hat and bottoms and a robe, each from two Ground Elder Leaves, and wear them. [Items](custom-items.md#clothes) |
+| [CampClothes](../Developer/examples/CampClothes/Scripts/main.lua) | Craft an amber hat and bottoms, a robe and a toadstool hat, each from two Ground Elder Leaves, and wear them. [Items](custom-items.md#clothes), [models](custom-models.md) |
 | [CampFurniture](../Developer/examples/CampFurniture/Scripts/main.lua) | Open the building menu and place a Camp Table, Stool, Workbench or Wall for two Ground Elder Leaves each. [Buildings](custom-buildings.md) |
 | [CampRecipes](../Developer/examples/CampRecipes/Scripts/main.lua) | Open crafting and look under **Ungrouped Recipes** for a Mossy Cloak and Twined String. [Crafting recipes](custom-recipes.md) |
 | [CampJournal](../Developer/examples/CampJournal/Scripts/main.lua) | As host, finish a craft, save and reload. The log shows the restored count and last craft time. [Per-world data](world-data.md#working-examples) |

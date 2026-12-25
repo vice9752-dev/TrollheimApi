@@ -1,6 +1,7 @@
 -- Rewrites unused game buildings into the ones mods added. recipes_session calls this before it adds recipes.
 local core = require("TrollheimAPI.core")
 local parts = require("TrollheimAPI.asset_parts")
+local models = require("TrollheimAPI.asset_models")
 local slots = require("TrollheimAPI.building_slots")
 local live, short = core.live, parts.short
 -- Achievement tags are left out, so a copy of a game building doesn't count as the original.
@@ -55,13 +56,19 @@ local function variants()
     return used
 end
 
-local function write(target, building, donor, kind, icon)
+local function write(target, building, donor, kind, icon, model)
     parts.copy(target, donor, icon)
     for _, field in ipairs(copied) do target[field] = donor[field] end
     for _, field in ipairs(copiedByKind[kind]) do target[field] = donor[field] end
     -- Some stations look or sit differently on a wall.
     if #target.ArtMeshOverrides > 0 then target.ArtMeshOverrides:Empty() end
-    donor.ArtMeshOverrides:ForEach(function(key, value) target.ArtMeshOverrides:Add(key:get(), value:get()) end)
+    if model then
+        local shape = target.StructureData
+        shape.MainMesh = model.reference
+        if #shape.ArtMeshes > 0 then shape.ArtMeshes:Empty() end
+    else
+        donor.ArtMeshOverrides:ForEach(function(key, value) target.ArtMeshOverrides:Add(key:get(), value:get()) end)
+    end
     -- Cycling a custom wall must not turn it into one of the game's.
     if kind == "TileDefinition" and #target.TileDefinitions > 0 then target.TileDefinitions:Empty() end
     assert(target.BaseType:GetAddress() == donor.BaseType:GetAddress(), "the building's actor was not saved")
@@ -123,7 +130,9 @@ return function(api, game, manager, report)
                 api.buildings._claim(claimed)
                 local icon, why = parts.icon(manager, slots.mods, entry.building)
                 report(entry.key .. " icon", why)
-                write(class:GetCDO(), entry.building, entry.donor, entry.kind, icon)
+                local model, problem = models.load(manager, slots.mods, entry.building)
+                report(entry.key .. " model", problem)
+                write(class:GetCDO(), entry.building, entry.donor, entry.kind, icon, model)
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 placed[entry.key] = class
                 report(entry.key, nil)
