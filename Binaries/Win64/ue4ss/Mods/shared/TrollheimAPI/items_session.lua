@@ -9,8 +9,10 @@ local short = parts.short
 local dataPart, wornPart = "OL_ItemFragment_InventoryData", "InventoryFragment_Customization"
 -- Materials and tools share the unused items. Foods have their own.
 local kinds = {
-    item={slots=require("TrollheimAPI.item_slots"), missing="the game has no unused item left"},
-    food={slots=require("TrollheimAPI.food_slots"), missing="the game has no unused food left"}
+    item={slots=require("TrollheimAPI.item_slots"), leftover="Item_TwinedRope",
+        missing="the game has no unused item left"},
+    food={slots=require("TrollheimAPI.food_slots"), leftover="Item_Blueberry_Grilled",
+        missing="the game has no unused food left"}
 }
 -- Copying these parts was tested in the game. Bows, instruments, stews and gliders have others.
 local common = {dataPart, parts.look, "OL_InventoryFragment_WorldSettings", "InventoryFragment_VisualRepresentation"}
@@ -92,8 +94,29 @@ local function writeFood(target, item, donor)
     for effect, level in pairs(item.food or {}) do target[effects[effect]] = level end
 end
 
+-- Without its mod, a saved item would be a switched-off game item that players cannot drop. Give it a
+-- plain form until the mod returns.
+local function writeLeftover(api, game, kind, key, class)
+    local donor = gameItem(api, game, kind.leftover):GetCDO()
+    local item = {name="Leftover Item", description="It came from a mod that isn't running. I can drop it.",
+        flavor=key, weight=0, stack=999}
+    write(class:GetCDO(), item, donor)
+    if kind == kinds.food then writeFood(class:GetCDO(), item, donor) end
+end
+
+local session = {}
+
+-- Tells whether saves may hold custom items, even if no mod adds any now.
+function session.remembers()
+    for _, kind in pairs(kinds) do
+        local ok, saved = pcall(kind.slots.load)
+        if ok and next(saved) then return true end
+    end
+    return false
+end
+
 -- Returns the class of each placed item by its key.
-return function(api, game, manager, report)
+function session.place(api, game, manager, report)
     local list, claimed, placed = api.items.list(), api.items._claimed(), {}
     -- Custom items own these assets, so recipes and copies must not treat them as game items.
     local paths = {}
@@ -102,7 +125,7 @@ return function(api, game, manager, report)
             game.items[name], paths[name] = nil, kind.slots.paths[name]
         end
     end
-    if #list == 0 and not next(claimed) then return placed end
+    if #list == 0 and not next(claimed) and not session.remembers() then return placed end
     local classes = {}
     local function load(name)
         classes[name] = classes[name] or api.assets.blueprintClass(paths[name])
@@ -169,5 +192,25 @@ return function(api, game, manager, report)
             if not ok then report(entry.key, reason) end
         end
     end
+    local used = {}
+    for _, entry in ipairs(entries) do if entry.slot then used[entry.slot] = true end end
+    for _, kind in pairs(kinds) do
+        for key, name in pairs(saved[kind]) do
+            if not used[name] then
+                local ok, reason = pcall(function()
+                    local class = assert(load(name), "cannot load " .. name)
+                    if not unused(class, claimed, name) then return end
+                    claimed[name] = true
+                    api.items._claim(claimed)
+                    writeLeftover(api, game, kind, key, class)
+                    manager:AddLoadedAsset(class, "TrollheimAPI")
+                    class:GetCDO().bIsEnabled = true
+                end)
+                report(key .. " leftover", not ok and reason or nil)
+            end
+        end
+    end
     return placed
 end
+
+return session

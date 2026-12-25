@@ -3,12 +3,13 @@ local scope = api.scope()
 -- Everyone in a lobby needs this mod, or they can't see its colors.
 scope:defer(api.multiplayer.declare({id="CampClothes", version="1.0.0", label="Camp Clothes"}))
 
--- Copying a garment makes a garment with the same shape. "color" dyes it.
+-- Copying a garment makes a garment with the same shape and effects. "color" dyes it, but not every
+-- garment takes a dye. The robe always stays brown.
 local clothes = {
     {id="CampLuva", name="Camp Luva", flavor="Bright enough to find in the fog.",
         like="Item_ClothingHatWoven01_Red", color="#FFB000"},
     {id="CampRobe", name="Camp Robe", flavor="Thick wool for long nights by the fire.",
-        like="Item_ClothingTop03", color="#7A2BFF"},
+        like="Item_ClothingTop03"},
     {id="CampBottoms", name="Camp Bottoms", flavor="Matches the hat, more or less.",
         like="Item_ClothingBottom01_Blue", color="#FFB000"}
 }

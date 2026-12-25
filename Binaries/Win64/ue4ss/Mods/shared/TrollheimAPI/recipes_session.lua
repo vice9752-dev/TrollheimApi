@@ -3,7 +3,7 @@
 local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
 local gameItem = require("TrollheimAPI.game_items")
-local placeItems = require("TrollheimAPI.items_session")
+local items = require("TrollheimAPI.items_session")
 local placeBuildings = require("TrollheimAPI.buildings_session")
 local live = core.live
 local unlocks = {start=0, ingredients=1}
@@ -126,7 +126,7 @@ return function(api)
     local recipes = api.recipes
     local schedule, cancel = diag.timers("recipes")
     local revision, sample, samplePath, loaded, stopped = nil, nil, nil, 0, false
-    local reported = {}
+    local reported, remembers = {}, nil
 
     local function report(name, reason)
         if reported[name] == reason then return end
@@ -139,7 +139,7 @@ return function(api)
         local game = read(list, claimed)
         local manager = assert(live(FindFirstOf("VallhundAssetManager")), "the asset manager is unavailable")
         -- Recipes for existing items still work if custom items cannot be placed.
-        local ok, custom = pcall(placeItems, api, game, manager, function(key, reason) report("item " .. key, reason) end)
+        local ok, custom = pcall(items.place, api, game, manager, function(key, reason) report("item " .. key, reason) end)
         report("items", not ok and custom or nil)
         custom = ok and custom or {}
         local built, buildings = pcall(placeBuildings, api, game, manager,
@@ -179,7 +179,11 @@ return function(api)
     local timer = schedule(1000, function()
         local serials = {recipes._revision() or "", api.items._revision() or "", api.buildings._revision() or ""}
         local current = table.concat(serials, "/")
-        if stopped or current == "//" then return end
+        if stopped then return end
+        if current == "//" then
+            if remembers == nil then remembers = items.remembers() end
+            if not remembers then return end
+        end
         if current == revision then
             local object = live(StaticFindObject(samplePath))
             if object and (not sample or core.weakMatches(sample, object)) then return end

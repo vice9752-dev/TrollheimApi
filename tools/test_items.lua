@@ -400,6 +400,38 @@ items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"})); tick()
 assert(find("Camp Cap") == capSlot and not ghosts[capSlot]:GetCDO().Fragments.list[3].CustomizationParameters)
 items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"}))(); tick()
 
+-- A saved item whose mod is gone becomes something players can drop, even when no mod adds items.
+local cordage = item("/Game/Data/Item/Refined/Item_TwinedRope.Item_TwinedRope_C", "Item_TwinedRope")
+local function leftover(name) return ghosts[name]:GetCDO() end
+removeBundle = items.add(base()); tick()
+assert(find("Camp Bundle") == slot)
+removeBundle(); tick()
+assert(leftover(slot).bIsEnabled and leftover(slot).DisplayName:ToString() == "Leftover Item"
+    and leftover(slot).Description:ToString() == "camp/bundle" and data(ghosts[slot]).MaxStackSize == 999, table.concat(printed))
+local free = 0
+for _, name in ipairs(slots.names) do
+    if not files[slots.path]:find(name .. "\n", 1, true) then
+        free = free + 1
+        assert(not leftover(name).bIsEnabled, "switched on an item nobody saved")
+    end
+end
+assert(free > 0 and data(cordage).MaxStackSize == 30, "changed the copied material")
+items.add(base()); tick()
+assert(find("Camp Bundle") == slot and data(ghosts[slot]).MaxStackSize == 5, "a returning mod did not get its item back")
+stop()
+local before = {}
+for key, value in pairs(values) do before[key] = value; values[key] = nil end
+loadSlots()
+stop = session(api); tick()
+assert(leftover(slot).DisplayName:ToString() == "Leftover Item" and leftover(slot).bIsEnabled, "leftovers need another mod")
+local jam = files[foodSlots.path] and files[foodSlots.path]:match("(%S+)\n")
+assert(not jam or leftover(jam).DisplayName:ToString() == "Leftover Item")
+stop()
+for key, value in pairs(before) do values[key] = value end
+loadSlots(); values["TrollheimAPI/1/items/claimed"] = ""
+stop = session(api); tick()
+assert(find("Camp Bundle") == slot)
+
 -- Without a trustworthy file nothing is placed, so saved items cannot turn into others.
 local good = files[slots.path]
 local function refused(why)

@@ -80,7 +80,7 @@ Copy a tool to make a tool that does the same work. Its strength is copied and c
 
 ## Clothes
 
-Copy a garment to make one with the same shape. `color` dyes it. Without `color`, it keeps the copied garment's color.
+Copy a garment to make one with the same shape and effects, such as cold resistance. `color` dyes it. Without `color`, it keeps the copied garment's color.
 
 ```lua
 scope:defer(api.items.add({
@@ -103,7 +103,7 @@ The color mixes with the garment's own texture, so it looks different on wool th
 
 The game stores the color on a gnome by a name built from `mod` and `id`. Other players need your mod to see it.
 
-A long woven hat and a leafy top in new colors have been tested in the game.
+Not every garment takes a dye. In the game, `color` works on the long woven hat and the leafy top. The robe stays brown whatever color you give it. The other garments haven't been checked, so look at yours in the game before you release it.
 
 ## What can't be copied
 
@@ -138,7 +138,7 @@ Saves store an item as the path of a game asset, and mods can't add assets. Each
 
 The runtime writes each choice to `item-slots.txt` or `food-slots.txt` in `Mods/TrollheimRuntime`, and an item keeps its asset from then on, even while its mod is uninstalled. **Keep both files when you update or reinstall the runtime.** Without them, items in a backpack could turn into other custom items. If one is damaged, the runtime adds no custom items until you fix it.
 
-When a player removes your mod, saved stacks of its items stay in the world as an unfinished game item. They become yours again when the mod returns. Never rename `mod` or `id` after release.
+When a player removes your mod but keeps the runtime, saved stacks of its items turn into a "Leftover Item" that players can drop. They become yours again when the mod returns. Without the runtime, they are unfinished game items that players can't drop. Never rename `mod` or `id` after release.
 
 Two PCs with different mods, or that installed them in a different order, can give the same item different assets. With the same mods on both PCs, a guest could pick up an item the host dropped. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told when theirs differ.
 
