@@ -17,7 +17,7 @@ scope:defer(api.items.add({
 
 If the model can't be loaded, the item keeps the copied look and `UE4SS.log` gives the reason.
 
-**Tested so far:** a plain tunic made this way loaded in the game and bent with a gnome that walked, crouched and raised its arms. The Camp Smock, added with `garment`, was worn in the game with its own shape and pictures. Its first version could be seen through from the inside and hair poked through it. Both are changed since, and the new version hasn't been worn yet. Multiplayer hasn't been tried.
+**Tested so far:** a plain tunic made this way loaded in the game and bent with a gnome that walked, crouched and raised its arms. The Camp Smock, added with `garment`, was worn in the game with its own shape and pictures. Hair lies on top of it, it has an inside, and it was still in the backpack after a full restart. Skin came through its chest and back when the gnome stood idle. That is changed since, and the new version hasn't been worn yet. Multiplayer hasn't been tried.
 
 ## Install the files
 
@@ -52,11 +52,13 @@ Your mod folder doesn't load them by itself. The files of the example are in `De
 
 ## Make the model
 
-- Build the garment around the gnome's rest pose. [gnome_pose.json](../Developer/design/unreal/gnome_pose.json) has the place (in centimeters) and rotation of the 22 bones that clothes need most. Keep their names and parents, and don't add bones of your own.
+- Build the garment around the gnome's rest pose. [gnome_pose.json](../Developer/design/unreal/gnome_pose.json) has the place (in centimeters) and rotation of the 94 bones that clothes need. `idle_place` and `idle_turn` are the same for a gnome that stands idle. Keep the names and parents, and don't add bones of your own.
 - To see the body, copy `tools/BodyProbe` to the game's `Mods` folder and press F6 in a world. It writes the points of the body, head and hair to text files. These come from the game's own model, so don't share them.
+- Copy how much each point follows each bone from the skin under it. The gnome has bones for the muscles of the chest, shoulder blades and armpits, such as `clavicle_pec_l`. A garment that follows only the spine and arms lets the skin through as soon as the arms hang down. [read_body.py](../Developer/design/unreal/read_body.py) reads this from your own copy of the game. Don't share that file.
+- Test the garment in the idle pose too. In the rest pose, the arms are held out and everything seems to fit.
 - Leave about 1 cm between the garment and the body. Much more, and braids and beards poke through the chest and back, because they lie close to the body.
 - Give the garment an inside. The game only draws the front of a surface, so without one, people see straight through it from below or into the collar.
-- Export a GLB with one mesh and at most four bones for each point.
+- Export a GLB with one mesh and at most four bones for each point. Unreal's GLB importer ignores any more without a message.
 - Add three pictures next to it: `name_C.png` for the color, `name_N.png` for the relief and `name_ORM.png` with shade, roughness and metal in red, green and blue.
 
 [smock.py](../Developer/design/unreal/smock.py) makes the whole Camp Smock in Blender: the model, how it follows the bones, the pictures and the icon.

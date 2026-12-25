@@ -1,9 +1,10 @@
 """Makes the Camp Smock, a garment with bones that bends with the gnome, with its pictures.
 
-    blender -b --factory-startup --python-exit-code 1 --python smock.py -- BODY.txt HEAD.txt OUTPUT
+    blender -b --factory-startup --python-exit-code 1 --python smock.py -- BODY.json HEAD.txt OUTPUT
 
-BODY.txt and HEAD.txt hold the points of the gnome's body and head, one "x y z" per line. tools/BodyProbe
-writes them. The smock is fitted to the body, and its collar to the neck, which belongs to the head. The bones come from gnome_pose.json, the gnome's rest pose as
+BODY.json holds the gnome's body and how it follows the bones, and read_body.py writes it. HEAD.txt has the points
+of the head, one "x y z" per line, from tools/BodyProbe. The smock is fitted to the body and moves like the skin
+under it. Its collar is fitted to the neck, which belongs to the head. The bones come from gnome_pose.json, the gnome's rest pose as
 tools/ClothProbe measured it. OUTPUT gets smock.glb, smock_C.png, smock_N.png, smock_ORM.png and an icon.
 import_garment.py takes it from there.
 """
@@ -17,6 +18,8 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.geometry import barycentric_transform
 from mathutils.kdtree import KDTree
 
 BODY, HEAD, OUT = (Path(path) for path in sys.argv[sys.argv.index("--") + 1:][:3])
@@ -26,6 +29,7 @@ SIZE = 1024
 # Rope and trim share two strips at the bottom of the picture. The rest has the area above them.
 ROPE_STRIP, TRIM_STRIP, ABOVE, REPEAT = (0.004, 0.044), (0.056, 0.124), 0.14, 16
 MAIN, TRIM, ROPE, CAP, DOT = 0.0, 0.25, 0.5, 0.75, 1.0
+LEGS = 0.5  # How much the skirt follows the legs. The hips move the rest.
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 for setting in ("use_stamp", "use_stamp_filename", "use_stamp_date", "use_stamp_time"):
@@ -42,11 +46,10 @@ def bone(name):
     return flip(POSE[name]["place"])
 
 
-def points(path):
-    return [flip([float(n) for n in line.split()]) for line in path.read_text().splitlines()]
-
-
-body = points(BODY) + [point for point in points(HEAD) if point.z < 84 and point.y > -7]
+skin = json.loads(BODY.read_text())
+skin["points"] = [flip(point) for point in skin["points"]]
+head = [flip([float(n) for n in line.split()]) for line in HEAD.read_text().splitlines()]
+body = skin["points"] + [point for point in head if point.z < 84 and point.y > -7]
 near = KDTree(len(body))
 for index, point in enumerate(body):
     near.insert(point, index)
@@ -268,7 +271,6 @@ def button(bm, place, out, size):
 
 
 def build():
-    from mathutils.bvhtree import BVHTree
     thing = wool()
     bm = bmesh.new()
     bm.from_mesh(thing.data)
@@ -350,8 +352,44 @@ def segments():
     return result
 
 
+def follow_skin(places):
+    """How much the skin under each place follows each bone. The gnome has bones of their own for the muscles of the
+    chest, back and armpits. Without them, skin comes through the wool as soon as the arms hang down."""
+    known = {name: n for n, name in enumerate(NAMES)}
+    table = np.zeros((len(skin["points"]), len(NAMES)))
+    for index, point in enumerate(skin["weights"]):
+        for name, share in point:
+            if name in known:
+                table[index, known[name]] = share
+    table /= np.maximum(table.sum(1, keepdims=True), 1)
+    # Hands and feet have bones that clothes don't need. Leave their skin out.
+    whole = table.sum(1) > 0
+    corners = [corner for corner in skin["triangles"] if whole[corner].all()]
+    tree = BVHTree.FromPolygons(skin["points"], corners)
+    skin["table"], skin["whole"] = table / np.maximum(table.sum(1, keepdims=True), 1e-9), [whole[corner].all() for corner in skin["triangles"]]
+    result = np.zeros((len(places), len(NAMES)))
+    for index, place in enumerate(places):
+        spot, _, face, _ = tree.find_nearest(place)
+        a, b, c = corners[face]
+        part = barycentric_transform(spot, *(skin["points"][n] for n in (a, b, c)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
+        result[index] = table[a] * part.x + table[b] * part.y + table[c] * part.z
+    return np.clip(result, 0, None)
+
+
+def wool_under(mesh):
+    """The nearest points of the wool for each point of the rope, trim and buttons, which move exactly like it."""
+    places, values = [vert.co for vert in mesh.vertices], mesh.attributes["part"].data
+    wool = {vert for face in mesh.polygons if values[face.index].value == MAIN for vert in face.vertices}
+    tree = KDTree(len(wool))
+    for index in wool:
+        tree.insert(places[index], index)
+    tree.balance()
+    return {index: [found for _, found, _ in tree.find_n(place, 6)] for index, place in enumerate(places) if index not in wool}
+
+
 def shares(thing):
-    """How much each point follows each bone. The nearest bones count most, then neighbors are evened out."""
+    """How much each point follows each bone. The skirt and belt follow the nearest of the main bones, since they
+    hang free. The rest follows the skin under it."""
     mesh, lines = thing.data, segments()
     names = list(lines)
     places = np.array([vert.co for vert in mesh.vertices])
@@ -385,30 +423,102 @@ def shares(thing):
             moved = amount[:, limb] * (1 - share)
             amount[:, limb] -= moved
             amount[:, names.index(stays)] += moved
+    # The middle of the skirt follows both legs, and all of it follows the hips a little. The gnome stands with its
+    # feet turned out, which would squeeze the front of the hem into one tight fold.
+    left, right = names.index("thigh_l"), names.index("thigh_r")
+    both, turn = amount[:, left] + amount[:, right], np.clip(places[:, 0] / 26 + 0.5, 0, 1)
+    turn = turn * turn * (3 - 2 * turn)
+    amount[:, left], amount[:, right] = both * turn * LEGS, both * (1 - turn) * LEGS
+    amount[:, names.index("Pelvis")] += both * (1 - LEGS)
+    free = np.zeros((len(places), len(NAMES)))
+    free[:, [NAMES.index(name) for name in names]] = amount
+    names, amount = NAMES, free
     edges = np.array([edge.vertices for edge in mesh.edges])
     count = np.bincount(edges.ravel(), minlength=len(places))[:, None]
-    for _ in range(20):
+    close = np.where(arm, 1, np.clip((height - 47) / 7, 0, 1))[:, None]
+    for turn in range(24):
+        if turn == 20:
+            bound = follow_skin(places)
+            amount = amount * (1 - close) + bound / np.maximum(bound.sum(1, keepdims=True), 1e-9) * close
         total = np.zeros_like(amount)
         np.add.at(total, edges[:, 0], amount[edges[:, 1]])
         np.add.at(total, edges[:, 1], amount[edges[:, 0]])
         amount = amount * 0.5 + total / np.maximum(count, 1) * 0.5
-    # Rope, trim and buttons move exactly like the wool under them.
-    part = np.zeros(len(places))
-    values = mesh.attributes["part"].data
-    first = np.zeros(len(places), bool)
-    for face in mesh.polygons:
-        if values[face.index].value == MAIN:
-            first[list(face.vertices)] = True
-    under = KDTree(int(first.sum()))
-    for index in np.flatnonzero(first):
-        under.insert(places[index], int(index))
-    under.balance()
-    for index in np.flatnonzero(~first):
-        found = under.find_n(places[index], 6)
-        amount[index] = np.mean([amount[i] for _, i, _ in found], axis=0)
-    best = np.sort(amount, axis=1)[:, -4][:, None]
-    amount = np.where(amount >= best, amount, 0)
-    return names, amount / amount.sum(1, keepdims=True)
+    for index, below in wool_under(mesh).items():
+        amount[index] = amount[below].mean(0)
+    return names, amount
+
+
+def strongest(amount, count=4):
+    """Keeps the strongest bones of each point. Unreal's GLB importer reads only four."""
+    amount = np.where(amount >= np.sort(amount, axis=1)[:, -count][:, None], amount, 0)
+    return amount / amount.sum(1, keepdims=True)
+
+
+MIRROR = Matrix.Diagonal((1, -1, 1, 1))
+
+
+def poses():
+    """How each bone moves from the rest pose to others: standing idle, two with the arms reaching forward and two steps."""
+    ends = {kind: {name: Matrix.Translation(POSE[name][kind + "place"]) @ Quaternion((w, x, y, z)).normalized().to_matrix().to_4x4()
+                   for name, (x, y, z, w) in ((name, POSE[name][kind + "turn"]) for name in NAMES)} for kind in ("", "idle_")}
+    for turns in ({}, {"upperarm_l": 30, "upperarm_r": 30}, {"upperarm_l": 60, "upperarm_r": 60},
+                  {"thigh_l": 30, "thigh_r": -22}, {"thigh_l": -22, "thigh_r": 30}):
+        moves = []
+        for name in NAMES:
+            now, above = ends["idle_"][name], name
+            while above and above not in turns:
+                above = POSE[above]["parent"]
+            if above:
+                at = Matrix.Translation(ends["idle_"][above].translation)
+                now = at @ Matrix.Rotation(math.radians(turns[above]), 4, "X") @ at.inverted() @ now
+            moves.append(MIRROR @ now @ ends[""][name].inverted() @ MIRROR)
+        yield "thigh_l" in turns, np.array(moves)
+
+
+def bend(places, amount, moves):
+    """Moves places the way the game does. Returns the places and how each one turned."""
+    mixed = np.einsum("pb,bij->pij", amount, moves)
+    return np.einsum("pij,pj->pi", mixed, np.c_[places, np.ones(len(places))])[:, :3], mixed[:, :3, :3]
+
+
+def fit_poses(thing, amount, rounds, gap=0.7):
+    """Moves the wool out where the body would come through it in one of the poses."""
+    mesh, points = thing.data, np.array(skin["points"])
+    corners = [corner for corner, whole in zip(skin["triangles"], skin["whole"]) if whole]
+    a, b, c = (points[[corner[n] for corner in corners]] for n in range(3))
+    outward = np.sign(np.einsum("ij,ij->i", np.cross(b - a, c - a), (a + b + c) / 3 - (0, 0, 60))[np.abs(a[:, 2] - 62) < 6].sum())
+    # The hands only brush against the skirt.
+    legs = np.array([name.startswith(("thigh", "calf", "Pelvis", "spine")) for name in NAMES])
+    legs = [corner for corner in corners if skin["table"][corner][:, legs].sum() > 2.5]
+    edges = np.array([edge.vertices for edge in mesh.edges])
+    count = np.maximum(np.bincount(edges.ravel(), minlength=len(mesh.vertices)), 1)[:, None]
+    stages = [(skirt, moves, BVHTree.FromPolygons(bend(points, skin["table"], moves)[0].tolist(), legs if skirt else corners)) for skirt, moves in poses()]
+    loose = wool_under(mesh)
+    for turn in range(rounds):
+        skirt, moves, tree = stages[turn % len(stages)]
+        places = np.array([vert.co for vert in mesh.vertices])
+        posed, turned = bend(places, amount, moves)
+        push, height = np.zeros_like(places), places[:, 2]
+        # The skin the tree knows ends at the collar.
+        share = np.clip((50 - height) / 5, 0, 1) if skirt else np.clip((height - 48) / 6, 0, 1) * np.clip((76 - height) / 3, 0, 1)
+        for index in np.flatnonzero(share):
+            spot, normal, _, away = tree.find_nearest(posed[index], 9 if skirt else 5)
+            if spot:
+                inside = -away if (Vector(posed[index]) - spot).dot(normal) * outward < 0 else away
+                if inside < gap:
+                    way = np.array(Vector((*places[index][:2], 0)).normalized()) if skirt else np.linalg.solve(turned[index], np.array(normal) * outward)
+                    push[index] = way * (gap - inside) * 0.6 * share[index]
+        for _ in range(40 if skirt else 3):
+            total = np.zeros_like(push)
+            np.add.at(total, edges[:, 0], push[edges[:, 1]])
+            np.add.at(total, edges[:, 1], push[edges[:, 0]])
+            push = push * 0.5 + total / count * 0.5
+        for index, below in loose.items():
+            push[index] = push[below].mean(0)
+        for vert, step in zip(mesh.vertices, push):
+            vert.co += Vector(step)
+    mesh.update()
 
 
 def unwrap(thing):
@@ -662,8 +772,9 @@ def export(thing, names, amount):
     joints, weights = [], []
     for _, _, _, vert in points:
         best = np.argsort(amount[vert])[::-1][:4]
-        joints.append([NAMES.index(names[i]) for i in best])
-        weights.append([float(amount[vert][i]) for i in best])
+        total = amount[vert][best].sum()
+        joints.append([NAMES.index(names[i]) if amount[vert][i] else 0 for i in best])
+        weights.append([float(amount[vert][i] / total) for i in best])
     data, views, accessors = bytearray(), [], []
 
     def add(rows, code, shape, component, **extra):
@@ -736,6 +847,10 @@ OUT.mkdir(parents=True, exist_ok=True)
 smock = build()
 unwrap(smock)
 names, amount = shares(smock)
+# Dropping the weaker bones first would leave uneven weights and dent the wool, so it comes in between.
+fit_poses(smock, amount, 40, 0.95)
+amount = strongest(amount)
+fit_poses(smock, amount, 5, 0.5)
 bake(smock)
 amount = line(smock, amount)
 export(smock, names, amount)
