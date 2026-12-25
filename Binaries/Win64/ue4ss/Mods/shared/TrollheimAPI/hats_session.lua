@@ -1,9 +1,10 @@
--- Gives hats a model of their own. The game's clothes need a model with bones, and mods can only load
--- models without. So the copied hat turns invisible, and the model hangs from the head of each gnome
+-- Gives hats a model of their own from a GLB. The game's clothes need a model with bones, and a GLB can only
+-- be loaded without. So the copied hat turns invisible, and the model hangs from the head of each gnome
 -- that wears it. items_session registers the hats, and recipes_session stops the watch.
 local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
 local gnome = require("TrollheimAPI.gnome_colors")
+local copyShape = require("TrollheimAPI.gnome_shapes")
 local live, definition = core.live, gnome.definition
 local tag, prefix = "Customization.Slot.Hat", "ModShape_Hat_"
 local component = "/Script/VallhundGame.OL_CharacterCustomizationComponent"
@@ -77,42 +78,14 @@ local function watch()
     end)
 end
 
--- Lists a copy of the hat's shape in the gnome's collection, where gnomes look it up by name.
-local function shapeOf(manager, name, original)
-    local kismet = definition("/Script/Engine.Default__KismetSystemLibrary")
-    local map, source, existing
-    gnome.load().CustomizationMeshAssets:ForEach(function(key, value)
-        if key:get().TagName:ToString() == tag then map = value:get().Map end
-    end)
-    assert(map, "the gnome has no hats"):ForEach(function(key, value)
-        local id, entry = key:get():ToString(), value:get()
-        if id == name then existing = entry
-        elseif not source and not id:find("^Mod%a+_") then
-            local asset = live(kismet:LoadAsset_Blocking(entry.EntryAsset))
-            if asset and asset:GetAddress() == original:GetAddress() then source = entry end
-        end
-    end)
-    -- The game keeps an earlier copy after a script reload.
-    if existing then return (assert(live(kismet:LoadAsset_Blocking(existing.EntryAsset)), "an earlier hat is no longer in memory")) end
-    assert(source, "the copied hat is not in the gnome's list")
-    if not live(StaticFindObject(invisible)) then LoadAsset(invisible) end
-    local none = definition(invisible)
-    local copy = assert(live(StaticConstructObject(original:GetClass(), original:GetOuter(), FName(name),
-        0, 0, false, false, original)), "the game did not create a hat")
-    manager:AddLoadedAsset(copy, "TrollheimAPI")
-    manager:AddLoadedAsset(none, "TrollheimAPI")
-    copy.OverrideMaterials = {none, none, none, none}
-    map:Add(FName(name), source)
-    local entry = map:Find(FName(name)):get()
-    entry.EntryId = FName(name)
-    entry.EntryAsset = kismet:Conv_ObjectToSoftObjectReference(copy)
-    return copy
-end
-
 -- Returns a reference to the hat's shape for its item.
 function hats.place(manager, item, original, model)
     local name = prefix .. item.mod .. "_" .. item.id
-    local shape = shapeOf(manager, name, assert(original, item.like .. " has no shape"))
+    local shape = copyShape(manager, tag, name, assert(original, item.like .. " has no shape"))
+    if not live(StaticFindObject(invisible)) then LoadAsset(invisible) end
+    local none = definition(invisible)
+    manager:AddLoadedAsset(none, "TrollheimAPI")
+    shape.OverrideMaterials = {none, none, none, none}
     known[name] = {mesh=model.mesh}
     watch()
     return definition("/Script/Engine.Default__KismetSystemLibrary"):Conv_ObjectToSoftObjectReference(shape)

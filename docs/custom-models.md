@@ -27,7 +27,7 @@ In the game, a hat with its own model sat right on a gnome's head and showed its
 
 ## Make the file
 
-- Join everything into **one mesh**, and apply its location, rotation and scale. Models with bones can't be used.
+- Join everything into **one mesh**, and apply its location, rotation and scale. A GLB with bones can't be used.
 - Use one Principled BSDF material with a picture as its base color. 512x512 is plenty for a hat or a stool.
 - Work in real sizes: 1 meter in Blender is 1 meter in the game. A gnome is about 80 cm tall.
 - The front of the model faces -Y in Blender, which is the front view.
@@ -46,7 +46,7 @@ Restart the game after you change the file.
 | Top of the hair | About 11 cm up |
 | Forehead and back of the hair | About 10 cm to the front and 6 cm to the back |
 
-So leave the origin where it is and build the hat around it. An opening about 19 cm wide, 7 cm up and 1.6 cm to the front fits the gnome we tried. The hat moves with the head and doesn't bend like cloth. Other clothes can't have their own model yet.
+So leave the origin where it is and build the hat around it. An opening about 19 cm wide, 7 cm up and 1.6 cm to the front fits the gnome we tried. The hat moves with the head and doesn't bend like cloth. Other clothes bend with the body, so they need [a different kind of file](custom-clothes.md).
 
 A dropped hat rests on its lowest point and stays level, so a wide one sticks out on a slope. This only works if you applied its location, rotation and scale.
 

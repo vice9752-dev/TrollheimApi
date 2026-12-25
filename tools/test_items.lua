@@ -145,6 +145,10 @@ fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, 
 for _, bad in ipairs({"red", "#12345", "112233", 1}) do fails({color=bad}, "expected a color like") end
 fails({colour="x"}, "unknown item field")
 for _, bad in ipairs({"x", "x.png", "../x.glb", ".glb", 1}) do fails({model=bad}, "expected model") end
+for _, bad in ipairs({"x", 1, "/Game/Other/SK_X", "/Game/TrollheimMods/", "/Game/TrollheimMods/../SK_X", "/Game/TrollheimMods//SK_X", "/Game/TrollheimMods/SK_X.SK_X"}) do
+    fails({garment=bad}, "expected garment")
+end
+fails({garment="/Game/TrollheimMods/Camp/SK_X", model="models/hat.glb"}, "either model or garment")
 for _, bad in ipairs({"x", "x.jpg", "../x.png", "a/../x.png", "/x.png", "C:/x.png", "a\\x.png", "a//x.png", ".png", "a/.png", "x .png", 1}) do
     fails({icon=bad}, "expected icon")
 end
@@ -464,6 +468,28 @@ for problem, why in pairs({file="the model is odd", shape="the hat is not in the
         and worldPart.OverrideMaterial == "game paint" and logged("item camp/cap model: " .. why), "a bad model cost the hat its look")
 end
 models.load, models.lying, hatShapes.place = loadModel, loadLying, placeHat
+
+-- Any garment can have a cooked model that bends. The rest of the item stays like the copied one.
+local garments = package.loaded["TrollheimAPI.garments_session"]
+local placeGarment, smock, badGarment = garments.place, "/Game/TrollheimMods/Camp/SK_Smock", false
+garments.place = function(_, value, slot, original)
+    assert(value.garment == smock and slot == tag and original == gameShape)
+    if badGarment then error("the game has no smock", 0) end
+    return "bending shape"
+end
+rejected({garment=smock}, "Item_Rope is not a garment")
+local function garmentParts()
+    items.add(base({id="Cap", name="Camp Cap", like="Item_Felt", garment=smock})); tick()
+    local list = ghosts[assert(find("Camp Cap"), table.concat(printed))]:GetCDO().Fragments.list
+    return list[3], list[4], list[5].Default.Visual
+end
+wornPart, worldPart, look = garmentParts()
+assert(wornPart.CustomizationMesh == "bending shape" and worldPart.Mesh == "game model" and worldPart.OverrideMaterial == "game paint"
+    and look == gameLook, table.concat(printed))
+badGarment = true
+wornPart = garmentParts()
+assert(wornPart.CustomizationMesh:GetWeakPtr():Get() == gameShape and logged("item camp/cap model: the game has no smock"), "a missing model cost the garment its look")
+garments.place = placeGarment
 items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"}))(); tick()
 
 -- A saved item whose mod is gone becomes something players can drop, even when no mod adds items.

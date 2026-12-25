@@ -1,0 +1,77 @@
+# Make clothes that bend
+
+A shirt or a robe has to bend with the gnome, so its model needs bones. The game can't load such a model from a GLB. It has to be prepared ("cooked") with the Unreal Editor, and the result goes into the game's `Paks` folder. For a hat, [a GLB](custom-models.md) is much easier.
+
+```lua
+scope:defer(api.items.add({
+    mod = "CampClothes",
+    id = "CampSmock",
+    name = "Camp Smock",
+    like = "Item_ClothingTop03",
+    icon = "icons/smock.png",
+    garment = "/Game/TrollheimMods/CampClothes/SK_CampSmock"
+}))
+```
+
+`garment` is the path of the cooked model. It has to start with `/Game/TrollheimMods/`. Put your mod's name next, so two mods never use the same path. The slot, warmth and other effects come from the garment in `like`. A dropped one looks like the game's bundle of clothes. `color` doesn't change a garment with its own model.
+
+If the model can't be loaded, the item keeps the copied look and `UE4SS.log` gives the reason.
+
+**Tested so far:** a plain tunic made this way loaded in the game and bent with a gnome that walked, crouched and raised its arms. It was put on by a test tool. The `garment` option hasn't been tried in the game yet, and neither has multiplayer.
+
+## Install the files
+
+A garment comes as three files with the same name, ending in `.pak`, `.ucas` and `.utoc`. Players copy all three to this folder, and make `~mods` if it isn't there:
+
+```text
+TrollheimGnomes/Content/Paks/~mods
+```
+
+Your mod folder doesn't load them by itself. The files of the example are in `Developer/examples/CampClothes/paks`. Everyone in a lobby needs them to see the garment.
+
+## What you need
+
+- **Unreal Engine 5.7.4**, from the Epic Games Launcher. The game uses this version, and files from another one may not load.
+- An empty project for your clothes. In `Config/DefaultEngine.ini`:
+
+  ```ini
+  [/Script/Engine.RendererSettings]
+  r.VirtualTextures=True
+  ```
+
+  In `Config/DefaultGame.ini`:
+
+  ```ini
+  [/Script/UnrealEd.ProjectPackagingSettings]
+  bUseIoStore=True
+  bUseZenStore=False
+  bShareMaterialShaderCode=False
+  ```
+
+  The project also needs the Python Editor Script Plugin.
+
+## Make the model
+
+- Build the garment around the gnome's rest pose. [gnome_pose.json](../Developer/design/unreal/gnome_pose.json) has the place (in centimeters) and rotation of the 22 bones that clothes need most. Keep their names and parents, and don't add bones of your own.
+- To see the body, copy `tools/BodyProbe` to the game's `Mods` folder and press F6 in a world. It writes the points of the body to a text file. These come from the game's own model, so don't share them.
+- Leave at least 1 cm between the garment and the body.
+- Export a GLB with one mesh and at most four bones for each point.
+- Add three pictures next to it: `name_C.png` for the color, `name_N.png` for the relief and `name_ORM.png` with shade, roughness and metal in red, green and blue.
+
+[smock.py](../Developer/design/unreal/smock.py) makes the whole Camp Smock in Blender: the model, how it follows the bones, the pictures and the icon.
+
+## Cook and pack it
+
+These commands run without a window. Set `GARMENT_GLB`, `GARMENT_PATH` and `GARMENT_POSE` first. The top of [import_garment.py](../Developer/design/unreal/import_garment.py) explains them.
+
+```text
+UnrealEditor-Cmd.exe PROJECT.uproject -run=pythonscript -script=import_garment.py -unattended -nullrhi
+UnrealEditor-Cmd.exe PROJECT.uproject -run=cook -targetplatform=Windows -cookdir=PROJECT/Content/TrollheimMods -iostore -SkipZenStore -unattended -nullrhi
+python pack_garments.py ENGINE PROJECT.uproject NAME OUTPUT
+```
+
+The first cook takes a few minutes. Give your files a name of their own, such as your mod's.
+
+The garment uses the game's own material `M_Vallhund_SkeletalMesh`. The import script makes an empty stand-in with the same path, because the editor needs one, and the game then uses its own. Pack only what is under `Content/TrollheimMods`, as [pack_garments.py](../Developer/design/unreal/pack_garments.py) does. Otherwise the stand-in would replace the game's material for everyone.
+
+[Guide contents](../README.md)

@@ -26,6 +26,14 @@ Item::Item(const Definition& value) {
         throw std::invalid_argument("Expected a PNG in your mod folder, such as icons/bundle.png");
     if (!value.model.empty() && !mod_file(value.model, ".glb"))
         throw std::invalid_argument("Expected a GLB in your mod folder, such as models/hat.glb");
+    if (!value.garment.empty()) {
+        const std::string root = "/Game/TrollheimMods/";
+        if (value.garment.size() > 160 || value.garment.size() <= root.size() || value.garment.compare(0, root.size(), root) != 0 ||
+            value.garment.find_first_not_of(letters + "0123456789_/") != std::string::npos ||
+            value.garment.find("//") != std::string::npos || value.garment.back() == '/')
+            throw std::invalid_argument("Expected a cooked model such as /Game/TrollheimMods/CampClothes/SK_CampSmock");
+        if (!value.model.empty()) throw std::invalid_argument("Expected either a model or a garment");
+    }
     if (value.weight && (*value.weight < 0 || *value.weight > 999))
         throw std::invalid_argument("Expected a weight from 0 to 999");
     if (value.stack && (*value.stack < 1 || *value.stack > 999))
@@ -36,6 +44,7 @@ Item::Item(const Definition& value) {
     if (!value.flavor.empty()) item += ",flavor=" + literal(value.flavor);
     if (!value.icon.empty()) item += ",icon=" + literal(value.icon);
     if (!value.model.empty()) item += ",model=" + literal(value.model);
+    if (!value.garment.empty()) item += ",garment=" + literal(value.garment);
     if (value.weight) item += ",weight=" + std::to_string(*value.weight);
     if (value.stack) item += ",stack=" + std::to_string(*value.stack);
     if (value.color) {

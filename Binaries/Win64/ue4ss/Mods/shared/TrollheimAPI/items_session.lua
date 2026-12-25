@@ -7,6 +7,7 @@ local gameItem = require("TrollheimAPI.game_items")
 local gnome = require("TrollheimAPI.gnome_colors")
 local models = require("TrollheimAPI.asset_models")
 local hats = require("TrollheimAPI.hats_session")
+local garments = require("TrollheimAPI.garments_session")
 local short = parts.short
 local dataPart, wornPart = "OL_ItemFragment_InventoryData", "InventoryFragment_Customization"
 local worldPart, visualPart = "OL_InventoryFragment_WorldSettings", "InventoryFragment_VisualRepresentation"
@@ -66,6 +67,7 @@ local function check(api, item, game)
         assert(color, item.like .. " has no color to change")
     end
     assert(not item.model or garment(class:GetCDO()) == hats.tag, item.like .. " is not a hat, and only hats can have their own model")
+    assert(not item.garment or garment(class:GetCDO()), item.like .. " is not a garment")
     return class:GetCDO(), kind
 end
 
@@ -79,8 +81,16 @@ local function dye(item, donor)
     return gnome.definition("/Script/Engine.Default__KismetSystemLibrary"):Conv_ObjectToSoftObjectReference(color)
 end
 
--- Returns the hat's shape with its model, or nil and the reason to keep the copied look.
+-- Returns the garment's or hat's shape with its model, or nil and the reason to keep the copied look.
 local function shape(manager, item, donor)
+    if item.garment then
+        local ok, result = pcall(function()
+            local slot, _, original = garment(donor)
+            return {shape=garments.place(manager, item, slot, original)}
+        end)
+        if ok then return result end
+        return nil, result
+    end
     local model, why = models.load(manager, kinds.item.slots.mods, item)
     if not model then return nil, why end
     local ok, result = pcall(function()
@@ -119,11 +129,12 @@ local function write(target, item, donor, size, icon, color, model)
     parts.copy(target, donor, icon, function(kind, part)
         if color and kind == wornPart then part.CustomizationParameters = color end
         if model and kind == wornPart then part.CustomizationMesh = model.shape end
-        if model and kind == visualPart then
+        -- A dropped garment looks like the game's own, which is a bundle of clothes.
+        if model and model.reference and kind == visualPart then
             local ok, why = pcall(dropped, part, model)
             if not ok then model.problem = why end
         end
-        if model and kind == worldPart then
+        if model and model.reference and kind == worldPart then
             part.Mesh = model.lying or model.reference
             if model.paint then part.OverrideMaterial = model.paint end
         end

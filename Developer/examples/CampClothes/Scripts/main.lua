@@ -14,7 +14,11 @@ local clothes = {
         like="Item_ClothingBottom01_Blue", color="#FFB000"},
     -- A hat can also have a model of its own.
     {id="CampToadstool", name="Camp Toadstool Hat", flavor="Keeps the rain off, and most visitors.",
-        like="Item_ClothingHatWoven01_Red", icon="icons/toadstool-hat.png", model="models/toadstool-hat.glb"}
+        like="Item_ClothingHatWoven01_Red", icon="icons/toadstool-hat.png", model="models/toadstool-hat.glb"},
+    -- Other clothes need a model with bones. The files in this mod's paks folder belong in the game's
+    -- Content/Paks/~mods folder. Without them, this one looks like the robe.
+    {id="CampSmock", name="Camp Smock", flavor="Patched twice, and still the warmest one here.",
+        like="Item_ClothingTop03", icon="icons/smock.png", garment="/Game/TrollheimMods/CampClothes/SK_CampSmock"}
 }
 for _, garment in ipairs(clothes) do
     garment.mod, garment.description = "CampClothes", "An item of clothing."

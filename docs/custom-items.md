@@ -2,7 +2,7 @@
 
 Your mod can add new materials, foods, tools and clothes with their own name, icon, text, weight and stack size. Players can craft them, carry them, drop them and use them in recipes.
 
-An item copies its look and behavior from a game item, and you can give it your own icon. A copy of a food can be eaten, a copy of an axe chops, and a copy of a hat can be worn. A hat can have [your own 3D model](custom-models.md). Everything else keeps the copied one.
+An item copies its look and behavior from a game item, and you can give it your own icon. A copy of a food can be eaten, a copy of an axe chops, and a copy of a hat can be worn. A hat can have [your own 3D model](custom-models.md), and so can [other clothes](custom-clothes.md). Everything else keeps the copied one.
 
 ## Lua
 
@@ -41,6 +41,7 @@ ModRef.OnUnload = function() scope:close() end
 | `like` | The game material, food, tool or garment to copy. |
 | `icon` | Optional PNG inside your mod folder. See [Icons](#icons). Defaults to the copied item's icon. |
 | `model` | Optional GLB inside your mod folder, only for hats. See [Use your own 3D models](custom-models.md). |
+| `garment` | Optional cooked model that bends, only for clothes. See [Make clothes that bend](custom-clothes.md). |
 | `weight` | From 0 to 999. Defaults to the copied item's. |
 | `stack` | How many fit in one stack, from 1 to 999. Defaults to the copied item's. |
 | `food` | Optional effects of a food. See [Food](#food). |

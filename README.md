@@ -52,6 +52,7 @@ Each call to `api.observe()`, `api.onPlayerReady()` or `api.watchWorld()` also s
 | [Add items](docs/custom-items.md) | Add new materials, foods, tools and clothes with their own name, icon, text, weight and stack size. |
 | [Add buildings](docs/custom-buildings.md) | Add new furniture, seats, stations and walls with their own name, icon, text and cost. |
 | [Use your own 3D models](docs/custom-models.md) | Give a hat or a building a model that you made. |
+| [Make clothes that bend](docs/custom-clothes.md) | Make a garment with bones in the Unreal Editor and add it as an item. |
 | [Add crafting recipes](docs/custom-recipes.md) | Add recipes for game items, custom items and custom buildings. |
 | [Save data with a world](docs/world-data.md) | Store data under your mod ID and restore it with the selected world save. |
 

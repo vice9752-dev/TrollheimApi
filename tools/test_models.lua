@@ -229,4 +229,28 @@ hats.place(manager, item, cap, model)
 created(second); tick()
 assert(visible() == model.mesh, "no hats after a second start")
 hats.stop()
+
+-- Clothes that bend
+local garments = require("TrollheimAPI.garments_session")
+local cooked, asked = object("/Game/TrollheimMods/Camp/SK_Smock.SK_Smock", "SK_Smock"), 0
+function cooked:GetClass() return object(nil, "SkeletalMesh") end
+local plain = object("/Game/TrollheimMods/Camp/SM_Plain.SM_Plain", "SM_Plain")
+function plain:GetClass() return object(nil, "StaticMesh") end
+local registry = object("/Script/AssetRegistry.Default__AssetRegistryHelpers", "Registry")
+function registry:GetAsset(data)
+    asked = asked + 1
+    return paths[data.PackageName:ToString() .. "." .. data.AssetName:ToString()]
+end
+local robe = {mod="Camp", id="Smock", like="Item_Cap", garment="/Game/TrollheimMods/Camp/SK_Smock"}
+cap.AttachSocketName, cap.UseCustomAnimationBlueprint = FName("headSocket"), true
+local before = #list
+local bending = garments.place(manager, robe, hats.tag, cap):GetWeakPtr():Get()
+assert(bending:GetFName():ToString() == "ModGarment_Hat_Camp_Smock" and bending.SkeletalMesh == cooked and kept[cooked] and kept[bending])
+assert(bending.AttachSocketName:ToString() == "None" and bending.UseCustomAnimationBlueprint == false and cap.SkeletalMesh == nil
+    and cap.AttachSocketName:ToString() == "headSocket", "changed the copied garment")
+assert(#list == before + 1 and garments.place(manager, robe, hats.tag, cap):GetWeakPtr():Get() == bending and #list == before + 1, "listed the garment twice")
+for path, why in pairs({["/Game/TrollheimMods/Camp/SK_None"]="Content/Paks/~mods", ["/Game/TrollheimMods/Camp/SM_Plain"]="not a model with bones"}) do
+    local worked, reason2 = pcall(garments.place, manager, {mod="Camp", id="Bad", like="Item_Cap", garment=path}, hats.tag, cap)
+    assert(not worked and reason2:find(why, 1, true) and #list == before + 1, reason2)
+end
 print = realPrint

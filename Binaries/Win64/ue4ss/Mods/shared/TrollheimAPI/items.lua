@@ -33,6 +33,7 @@ end
 ---@field like string Game material, food, tool or garment to copy, such as "Item_TwinedRope".
 ---@field icon? string PNG in your mod folder, such as "icons/bundle.png". Defaults to the copied item's icon.
 ---@field model? string GLB in your mod folder, such as "models/hat.glb", only when like is a hat.
+---@field garment? string Cooked model with bones, such as "/Game/TrollheimMods/CampClothes/SK_CampSmock", only when like is a garment.
 ---@field weight? integer Defaults to the copied item's.
 ---@field stack? integer Defaults to the copied item's.
 ---@field color? string "#RRGGBB", only when like is a garment with a color. Defaults to the copied garment's.
@@ -46,7 +47,7 @@ end
 ---@field burn? integer
 ---@field trauma? integer
 
-local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true, model=true, weight=true, stack=true, food=true, color=true}
+local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true, model=true, garment=true, weight=true, stack=true, food=true, color=true}
 local effects = {hunger=true, nourished=true, warmth=true, cold=true, burn=true, trauma=true}
 local function number(value, least)
     return value == nil or math.type(value) == "integer" and value >= least and value <= maxNumber
@@ -77,6 +78,9 @@ function items.add(item)
         "expected a game item such as Item_TwinedRope as like")
     assert(item.icon == nil or modFile(item.icon, ".png"), "expected icon as a PNG in your mod folder, such as icons/bundle.png")
     assert(item.model == nil or modFile(item.model, ".glb"), "expected model as a GLB in your mod folder, such as models/hat.glb")
+    assert(item.garment == nil or type(item.garment) == "string" and #item.garment <= 160 and item.garment:match("^/Game/TrollheimMods/[%w_/]*[%w_]$")
+        and not item.garment:find("//", 1, true), "expected garment as a cooked model, such as /Game/TrollheimMods/CampClothes/SK_CampSmock")
+    assert(not (item.garment and item.model), "expected either model or garment")
     assert(number(item.weight, 0), "expected a weight from 0 to " .. maxNumber)
     assert(number(item.stack, 1), "expected a stack from 1 to " .. maxNumber)
     assert(item.color == nil or type(item.color) == "string" and item.color:match("^#%x%x%x%x%x%x$"), "expected a color like #FF0099")
@@ -87,7 +91,7 @@ function items.add(item)
     assert(known or #list < maxItems, "too many custom items")
     local serial = bump()
     put("item/" .. key, json.encode({mod=item.mod, id=item.id, name=item.name, description=item.description,
-        flavor=item.flavor, like=item.like, icon=item.icon, model=item.model, weight=item.weight, stack=item.stack, food=item.food, color=item.color and item.color:upper(), serial=serial}))
+        flavor=item.flavor, like=item.like, icon=item.icon, model=item.model, garment=item.garment, weight=item.weight, stack=item.stack, food=item.food, color=item.color and item.color:upper(), serial=serial}))
     if not known then list[#list+1] = key; put("index", table.concat(list, " ")) end
     return function()
         local current = get("item/" .. key)

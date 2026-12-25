@@ -1,10 +1,10 @@
--- Tests whether the game accepts clothes made with the Unreal Editor. The files TrollheimClothes.pak, .ucas and
--- .utoc have to be in the game's Content/Paks/~mods folder. F6 puts a simple tunic on your gnome. It should
--- bend with the body. F6 again takes it off. cloth-probe.txt gets the results and the gnome's rest pose.
+-- Puts a cooked garment on your gnome without an item, to check the files alone. The game needs its three files
+-- in Content/Paks/~mods. F6 puts it on, F6 again takes it off. cloth-probe.txt gets the results, the garment's
+-- material and pictures, and the gnome's rest pose, which clothes are built around.
 -- Risky steps run one at a time. If the game stops in one, the next start skips it (see skipped.txt).
 local core = require("TrollheimAPI.core")
 local live = core.live
-local TUNIC = "/Game/TrollheimMods/CampClothes/SK_CampTunic/SkeletalMeshes/SK_CampTunic.SK_CampTunic"
+local GARMENT = "/Game/TrollheimMods/CampClothes/SK_CampSmock.SK_CampSmock"
 local folder = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/Scripts/[^/]+$")
 
 -- Write each line at once so a crash keeps everything before it.
@@ -68,7 +68,7 @@ local function player()
         if owner and owner:GetAddress() == pawn:GetAddress() then wearer = found end
     end
     local body = assert(live(assert(wearer, "the gnome has no looks").MainCustomizationMesh), "the gnome has no body")
-    return wearer, body
+    return body
 end
 
 -- The rest pose, with rotations. Clothes for the game are built around it.
@@ -88,47 +88,47 @@ local function measure(body)
     end
 end
 
-local shown, tunic
-local function wear(wearer, body)
-    local paint, from
-    wearer.GeneratedCustomizationMeshes:ForEach(function(_, value)
-        local component = live(value:get())
-        local name = component and short(component:GetSkeletalMeshAsset()) or ""
-        if not paint and name:find("^SK_CS_") then paint, from = live(component:GetMaterial(0)), name end
-    end)
+local shown, model
+local function wear(body)
     local part = assert(live(body:GetOwner():AddComponentByClass(find("/Script/Engine.SkeletalMeshComponent"), false,
         {Rotation={X=0, Y=0, Z=0, W=1}, Translation={X=0, Y=0, Z=0}, Scale3D={X=1, Y=1, Z=1}}, false)), "no garment")
     shown = part
     part:SetCollisionEnabled(0)
-    part:SetSkeletalMeshAsset(tunic)
+    part:SetSkeletalMeshAsset(model)
     part:K2_AttachToComponent(body, FName("None"), 2, 2, 2, false)
     part:SetLeaderPoseComponent(body, true, false)
-    if paint then part:SetMaterial(0, paint) end
-    log("  wearing %s with %s from %s, %d bones", short(part:GetSkeletalMeshAsset()), short(paint), tostring(from), part:GetNumBones())
+    log("  wearing %s, %d bones", short(part:GetSkeletalMeshAsset()), part:GetNumBones())
+    local paint = live(part:GetMaterial(0))
+    log("  material %s, made from %s", short(paint), short(paint and paint:GetBaseMaterial()))
+    if not paint then return end
+    paint.TextureParameterValues:ForEach(function(_, value)
+        local entry = value:get()
+        log("    %s = %s", entry.ParameterInfo.Name:ToString(), short(entry.ParameterValue))
+    end)
 end
 
 -- LoadAsset only finds what is on the game's own list of assets, and added files are not on it. These calls
 -- go by the exact name.
 local WAYS = {
     {"by name", function()
-        local package, name = TUNIC:match("^(.*)%.(.*)$")
+        local package, name = GARMENT:match("^(.*)%.(.*)$")
         return find("/Script/AssetRegistry.Default__AssetRegistryHelpers"):GetAsset({PackageName=FName(package), AssetName=FName(name)})
     end},
     {"by path", function()
         local kismet = find("/Script/Engine.Default__KismetSystemLibrary")
-        return kismet:LoadAsset_Blocking(kismet:Conv_SoftObjPathToSoftObjRef(kismet:MakeSoftObjectPath(TUNIC)))
+        return kismet:LoadAsset_Blocking(kismet:Conv_SoftObjPathToSoftObjRef(kismet:MakeSoftObjectPath(GARMENT)))
     end},
 }
 local function load()
     for _, way in ipairs(WAYS) do
-        if live(tunic) then return end
-        risky("loading the tunic " .. way[1], function()
-            local loaded = live(way[2]()) or live(StaticFindObject(TUNIC))
+        if live(model) then return end
+        risky("loading the garment " .. way[1], function()
+            local loaded = live(way[2]()) or live(StaticFindObject(GARMENT))
             if not loaded then return log("  loading %s found nothing", way[1]) end
             assert(live(FindFirstOf("VallhundAssetManager"))):AddLoadedAsset(loaded, "ClothProbe")
-            tunic = loaded
-            local box = tunic:GetBounds()
-            log("loaded %s: %s, middle %.1f %.1f %.1f, half size %.1f %.1f %.1f", way[1], tunic:GetFullName(), box.Origin.X, box.Origin.Y,
+            model = loaded
+            local box = model:GetBounds()
+            log("loaded %s: %s, middle %.1f %.1f %.1f, half size %.1f %.1f %.1f", way[1], model:GetFullName(), box.Origin.X, box.Origin.Y,
                 box.Origin.Z, box.BoxExtent.X, box.BoxExtent.Y, box.BoxExtent.Z)
         end)
     end
@@ -142,9 +142,9 @@ local function press()
         return log("F6: taken off")
     end
     log("F6")
-    local wearer, body = player()
-    if not live(tunic) then load() end
-    if live(tunic) then risky("wearing the tunic", wear, wearer, body) else log("  the tunic was not loaded") end
+    local body = player()
+    if not live(model) then load() end
+    if live(model) then risky("wearing the garment", wear, body) else log("  the garment was not loaded") end
     if not measured then measured = true; risky("measuring the rest pose", measure, body) end
     log("F6: done")
 end
