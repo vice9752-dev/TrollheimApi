@@ -15,8 +15,8 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | Multiplayer mod checks (`api.multiplayer`) | Verified with two players: the guest's list of missing, different and extra mods, Stay, Leave, the notice, and no notice when the mods match | The notice after creating a gnome, more than two players |
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart. With two players: a guest picked up one the host dropped | Two mods competing for a slot in the game |
 | Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack. A guest sees it too | The crafting screen |
-| New food and tools (`api.items`) | Verified in singleplayer with the CampGear example: a food with its own hunger and warmth was crafted and eaten, and a copy of the Flint Axe chopped and gave chopping experience. A save written after a full restart still held the axe | Reloading with the food, the nourished, cold, burn and trauma effects, other tools, multiplayer |
-| New clothes | In progress: `tools/WearProbe` has only run in a simulation | Everything in the game |
+| New food and tools (`api.items`) | Verified in singleplayer with the CampGear example: a food with its own hunger and warmth was crafted and eaten, and a copy of the Flint Axe chopped and gave chopping experience. Saves written after a full restart still held both | The nourished, cold, burn and trauma effects, other tools, multiplayer |
+| New clothes (`color` in `api.items`) | Tested offline. With `tools/WearProbe`, which uses the same method, the owner's gnome wore a hat and a top in a new color in singleplayer, kept them after reloading the world, and looked normal without them | Everything through the API in the game, a full restart, bottoms, cloaks, garments with effects, multiplayer |
 | New furniture (`api.buildings`) | Verified in singleplayer: listed in the building menu with its own icon, text and cost, placed and saved. With two players: a guest saw the right model, placed one and removed one, and tables were still there after both rejoined. With `tools/BuildingProbe`, which uses the same method, a table was kept after a full restart and removing one gave the leaves back | A full restart after placing one through the API, the Pantry and ZiplinePole slots |
 | Walls, seats, stations and other buildings | Planned | |
 | New hat and clothing shapes | Planned | |
@@ -77,8 +77,8 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 - To write an array of structs, copy an array of the right length from another asset, then change its entries in place. Building one from a Lua table is untested here.
 - **Food and tools:** food settings are fields of the class `ConsumableItemDefinition`, so foods can only take over the five unused foods (`food-slots.txt`). What a tool does is all in its parts, so tools share the unused items with materials. The game works out the effect amounts itself: `ConsumableGE` stays empty on the item.
 - Foods cooked on a fire have no recipe, so recipes alone don't show every item. `game_items.lua` lists where the others are. After a game update, rebuild it with `python tools/test_game_items.py --write`.
-- **Clothes:** a garment is a plain item with an `InventoryFragment_Customization` part, which names a slot, a shape asset and a color asset. The gnome's collection has color lists for hats, tops and bottoms.
-- Never enable `tools/GearProbe` with custom items. It takes `Item_BlackberryJam` and `Item_Cloth` without asking the runtime.
+- **Clothes:** a garment is a plain item with an `InventoryFragment_Customization` part, which names a slot, a shape asset and a color asset. The gnome wears the color by name, so `gnome_colors.lua` also adds it to the gnome's collection. Cloaks have no color. The warmer garments add an `InventoryFragment_EffectConfigurators` part.
+- Never enable `tools/GearProbe` or `tools/WearProbe` with custom items. They take `Item_BlackberryJam`, `Item_Cloth`, `Item_Brick` and `Item_CharredWood` without asking the runtime. `World_195` still holds some of those, so a custom item that gets one of these slots turns the leftovers into itself.
 - **Icons:** the game shows a PNG loaded at runtime once the item's icon field refers to it. `KismetRenderingLibrary:ImportFileAsTexture2D` is in the game's program but not in `reference.json`, which only covers the game's own modules. Loaded textures have no smaller versions, so keep icons near the size they are drawn at.
 - The example pictures come from `Developer/design/*.figcraft`. Export one with `figcraft-cli export --scale 0.5 --out <png> <figcraft>`.
 - **Buildings:** a definition such as `Tile_Table_1x1_01` is an item with a `BaseType` (the actor) and `StructureData` (meshes and sockets). Plain furniture uses the shared `PlaceableProp` actor, so its look is all data. Saves store a placed one as the asset ID `PlaceableProp` / `Default__Tile_<name>_C`. The unused ones have no "DEPRECATED" name and most are still enabled, so only their switched-off recipes show that they are unused. Three can be reused safely. The others (bombs, the boat, `Tile_DwellingHub`) use actors with code of their own.
@@ -91,8 +91,8 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 
 ## Next
 
-1. Read `wear-probe.txt` from WearProbe's folder in the game. It turns `Item_Brick` into a hat and `Item_CharredWood` into a top, both with a new color. If they work, add clothes to `api.items`.
-2. Finish checking `api.items` foods with the CampGear example: reload a world and restart the game with a Camp Snack in the backpack.
+1. Check clothes in `api.items` with the CampClothes example: a hat, a robe with an effect, and bottoms. Reload the world and restart.
+2. Try CampGear and CampClothes with two players.
 3. Finish checking `api.buildings` with the CampFurniture example: restart the game after placing a table.
 4. For the next two-player test, use `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py --round N` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Still open: a guest's view of the host's colors, the notice after creating a gnome, and custom recipes other than the examples.
 5. Build the C++ wrappers against the real UE4SS source.

@@ -20,16 +20,17 @@ struct Definition {
     std::string mod_id; // Installed mod folder name.
     std::string id;     // Letters and digits. Saves depend on it, so never rename it.
     std::string name;   // UTF-8, like the other text.
-    std::string like;   // Game material, food or tool to copy, such as Item_TwinedRope.
+    std::string like;   // Game material, food, tool or garment to copy, such as Item_TwinedRope.
     std::string description;
     std::string flavor; // Shown in italics below the description.
     std::string icon;   // PNG in your mod folder, such as icons/bundle.png.
     std::optional<int> weight; // Defaults to the copied item's.
     std::optional<int> stack;
+    std::optional<unsigned> color; // 0xRRGGBB, only when like is a garment with a color.
     Food food; // Only when like is a food.
 };
 
-// Adds a material, food or tool. Recipes refer to it as "mod_id/id".
+// Adds a material, food, tool or garment. Recipes refer to it as "mod_id/id".
 class Item {
 public:
     explicit Item(const Definition& definition);

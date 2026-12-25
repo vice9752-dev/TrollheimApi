@@ -2,7 +2,7 @@
 
 Your mod can add hat, hair and beard colors to the gnome creation screen. Players pick them next to the game's own colors. The game's colors stay unchanged.
 
-Custom hats, clothes and other shapes aren't supported yet.
+To add clothes that players craft and wear, see [Add items](custom-items.md#clothes). New shapes aren't supported yet.
 
 ## Lua
 

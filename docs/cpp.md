@@ -48,7 +48,7 @@ Point `TROLLHEIM_KIT_DIR` to the folder containing the kit's `README.md`. For a 
 | `Trollheim::Settings` | Register a page in the Mods tab and read or update its values. Define `trollheim::settings::page()` once in your DLL. [C++ settings](cpp-settings.md) |
 | `Trollheim::Multiplayer` | Flag a mod that everyone in a lobby should have. [Multiplayer mods](multiplayer-mods.md) |
 | `Trollheim::Cosmetics` | Add hat, hair and beard colors. [Gnome colors](custom-cosmetics.md) |
-| `Trollheim::Items` | Add materials, foods and tools. [Items](custom-items.md) |
+| `Trollheim::Items` | Add materials, foods, tools and clothes. [Items](custom-items.md) |
 | `Trollheim::Buildings` | Add plain furniture. [Buildings](custom-buildings.md) |
 | `Trollheim::Recipes` | Add crafting recipes. [Crafting recipes](custom-recipes.md) |
 | `Trollheim::WorldData` | Read and write data that follows the host's world save. [Per-world data](world-data.md) |

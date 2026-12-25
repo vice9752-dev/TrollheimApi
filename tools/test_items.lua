@@ -54,8 +54,31 @@ local function part(kind, fields)
     function value:GetClass() return kinds[kind] end
     return value
 end
+-- Unreal maps copy structs on Add.
+local Map = {}
+Map.__index, Map.__len = Map, function(map) return #map.order end
+local function newMap() return setmetatable({order={}, items={}}, Map) end
+function Map:Add(key, value)
+    key = key:ToString()
+    if not self.items[key] then self.order[#self.order+1] = key end
+    self.items[key] = {}
+    for k, v in pairs(value) do self.items[key][k] = v end
+end
+function Map:Find(key) return {get=function() return self.items[key:ToString()] end} end
+function Map:ForEach(fn)
+    for _, key in ipairs({table.unpack(self.order)}) do
+        fn({get=function() return FName(key) end}, {get=function() return self.items[key] end})
+    end
+end
+local function colorMap(source)
+    local map = newMap()
+    source:ForEach(function(key, value) map:Add(key:get(), value:get()) end)
+    return map
+end
 function StaticConstructObject(class, _, name, _, _, _, _, template)
-    local value = object(nil, name:ToString(), {ItemWeight=template.ItemWeight, MaxStackSize=template.MaxStackSize, Icon=template.Icon})
+    local value = object(nil, name:ToString(), {ItemWeight=template.ItemWeight, MaxStackSize=template.MaxStackSize, Icon=template.Icon,
+        CustomizationSlot=template.CustomizationSlot, CustomizationParameters=template.CustomizationParameters,
+        VectorParameters=template.VectorParameters and colorMap(template.VectorParameters)})
     function value:GetClass() return class end
     return value
 end
@@ -63,7 +86,7 @@ local function item(path, name, options)
     options = options or {}
     local list = {part("OL_InventoryFragment_WidgetAppearance", {Icon="game icon"}),
         part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30})}
-    if options.extra then list[3] = part(options.extra) end
+    if options.extra then list[3] = part(options.extra, options.fields) end
     local defaults = record({DisplayName=FText(options.title or name), Description=FText("d"),
         GameplayDescription=FText("g"), ItemTags=name, Fragments=array(list), bIsEnabled=not options.off}, object(nil, "Default__" .. name))
     local class = object(path, name .. "_C")
@@ -114,6 +137,7 @@ end
 fails({mod="../x"}, "folder name"); fails({id="a b"}, "letters and digits"); fails({name=" "}, "expected a name")
 fails({name="<b>x"}, "expected a name"); fails({description="a\nb"}, "description"); fails({flavor=("x"):rep(241)}, "flavor")
 fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, "stack"); for _, bad in ipairs({1, {}, {hunger=8}, {hunger=-1}, {hunger=1.5}, {speed=1}}) do fails({food=bad}, "food effects") end
+for _, bad in ipairs({"red", "#12345", "112233", 1}) do fails({color=bad}, "expected a color like") end
 fails({colour="x"}, "unknown item field")
 for _, bad in ipairs({"x", "x.jpg", "../x.png", "a/../x.png", "/x.png", "C:/x.png", "a\\x.png", "a//x.png", ".png", "a/.png", "x .png", 1}) do
     fails({icon=bad}, "expected icon")
@@ -178,6 +202,7 @@ local kismet = object("/Script/Engine.Default__KismetSystemLibrary", "Kismet")
 function kismet:Conv_ObjectToSoftObjectReference(value)
     return {GetWeakPtr=function() return {Get=function() return value end} end}
 end
+function kismet:LoadAsset_Blocking(reference) return reference and reference:GetWeakPtr():Get() end
 local kept = {}
 local manager = object(nil, "Manager")
 function manager:AddLoadedAsset(value) kept[value] = true end
@@ -323,6 +348,57 @@ assert(cooked:GetCDO().HungerBuff == 7 and makes(cooked).InputItems.list[1].Item
 removeUse(); removeBerry(); tick()
 local off = item("/Game/Data/Item/Grilled/Item_Hjortron_Grilled.Item_Hjortron_Grilled_C", "Item_Hjortron_Grilled", {off=true})
 rejected({like="Item_Hjortron_Grilled"}, "the game does not use Item_Hjortron_Grilled")
+
+-- Clothes keep the copied shape and get their own color, which gnomes find by its name.
+local tag = "Customization.Slot.Hat"
+local function color(name)
+    local values = newMap()
+    values:Add(FName("ClothColor"), {R=0.5, G=0.5, B=0.5, A=1})
+    local value = object("/Game/" .. name, name, {VectorParameters=values})
+    function value:GetClass() return "color" end
+    function value:GetOuter() return "outer" end
+    return value
+end
+local red, blue, hats = color("Red"), color("Blue"), newMap()
+for name, value in pairs({Red=red, Blue=blue}) do
+    hats:Add(FName(name), {EntryId=FName(name), EntryGenderTag={TagName=FName("Any")}, EntryAsset=kismet:Conv_ObjectToSoftObjectReference(value)})
+end
+local function garment(title, value)
+    local class = item(nil, title, {extra="InventoryFragment_Customization", fields={CustomizationSlot={TagName=FName(tag)},
+        CustomizationParameters=value and kismet:Conv_ObjectToSoftObjectReference(value)}})
+    gameRecipe("Recipe_" .. title, true, leaf, class)
+    return class
+end
+local cap, cloak = garment("Item_Cap", red), garment("Item_Cloak")
+local function worn(class) return class:GetCDO().Fragments.list[3].CustomizationParameters:GetWeakPtr():Get() end
+rejected({like="Item_Cloak", color="#00FF00"}, "Item_Cloak has no color to change")
+rejected({color="#00FF00"}, "Item_Rope has no color to change")
+stop(); values["TrollheimAPI/1/items/claimed"] = ""; loadSlots()
+for _, value in ipairs(all) do if value:GetFName():ToString():find("^DEPRECATED") then value.Enabled = false end end
+stop = session(api)
+items.add(base({id="Cap", name="Camp Cap", like="Item_Cap", color="#00ff00"})); tick()
+local capSlot = assert(find("Camp Cap"), table.concat(printed))
+assert(worn(ghosts[capSlot]) == red and logged("item camp/cap color: "), "a garment without its color was lost")
+local collection = object("/Game/Data/Customization/Gnome/GnomeCustomizationCollection.GnomeCustomizationCollection", "Gnomes",
+    {CustomizationParameterAssets={ForEach=function(_, fn) fn({get=function() return {TagName=FName(tag)} end}, {get=function() return {Map=hats} end}) end}})
+function collection:GetAllNamesForParameterSlot()
+    local list = {}
+    for i, name in ipairs(hats.order) do list[i] = FName(name) end
+    return list
+end
+items.add(base({id="Cap", name="Camp Cap", like="Item_Cap", color="#00ff00"})); tick()
+local dyed = worn(ghosts[capSlot])
+assert(find("Camp Cap") == capSlot and dyed:GetFName():ToString() == "ModCloth_Hat_Camp_Cap" and kept[dyed], table.concat(printed))
+assert(dyed.VectorParameters.items.ClothColor.G == 1 and dyed.VectorParameters.items.ClothColor.R == 0)
+assert(#hats == 3 and hats.items.ModCloth_Hat_Camp_Cap.EntryId:ToString() == "ModCloth_Hat_Camp_Cap")
+assert(worn(cap) == red and red.VectorParameters.items.ClothColor.R == 0.5, "changed the copied garment")
+items.add(base({id="Cap", name="Camp Cap", like="Item_Cap", color="#0000FF"})); tick()
+assert(worn(ghosts[capSlot]) == dyed and dyed.VectorParameters.items.ClothColor.B == 1 and #hats == 3, "added a color twice")
+items.add(base({id="Cap", name="Camp Cap", like="Item_Cap"})); tick()
+assert(worn(ghosts[capSlot]) == red, "kept a removed color")
+items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"})); tick()
+assert(find("Camp Cap") == capSlot and not ghosts[capSlot]:GetCDO().Fragments.list[3].CustomizationParameters)
+items.add(base({id="Cap", name="Camp Cap", like="Item_Cloak"}))(); tick()
 
 -- Without a trustworthy file nothing is placed, so saved items cannot turn into others.
 local good = files[slots.path]

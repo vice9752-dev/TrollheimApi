@@ -1,8 +1,8 @@
 # Add items
 
-Your mod can add new materials, foods and tools with their own name, icon, text, weight and stack size. Players can craft them, carry them, drop them and use them in recipes.
+Your mod can add new materials, foods, tools and clothes with their own name, icon, text, weight and stack size. Players can craft them, carry them, drop them and use them in recipes.
 
-An item copies its look and behavior from a game item, and you can give it your own icon. A copy of a food can be eaten, and a copy of an axe chops. Your own models and new clothes aren't supported yet. A dropped item keeps the copied model.
+An item copies its look and behavior from a game item, and you can give it your own icon. A copy of a food can be eaten, a copy of an axe chops, and a copy of a hat can be worn. Your own models aren't supported yet. Dropped items and clothes keep the copied model.
 
 ## Lua
 
@@ -38,15 +38,16 @@ ModRef.OnUnload = function() scope:close() end
 | `id` | Up to 32 letters and digits, starting with a letter. |
 | `name` | Up to 48 bytes. |
 | `description`, `flavor` | Optional text of up to 240 bytes each. The game shows the flavor in italics below the description. |
-| `like` | The game material, food or tool to copy. |
+| `like` | The game material, food, tool or garment to copy. |
 | `icon` | Optional PNG inside your mod folder. See [Icons](#icons). Defaults to the copied item's icon. |
 | `weight` | From 0 to 999. Defaults to the copied item's. |
 | `stack` | How many fit in one stack, from 1 to 999. Defaults to the copied item's. |
 | `food` | Optional effects of a food. See [Food](#food). |
+| `color` | Optional color of a garment, as an sRGB hex color such as `#FFB000`. See [Clothes](#clothes). |
 
 Recipes refer to your item as `mod/id`, both as an output and as an input. `add` returns a function that removes the item, and `api.items.list()` lists the items added on this PC.
 
-If an item can't be added, `UE4SS.log` gives the reason. The [CampItems example](../Developer/examples/CampItems/Scripts/main.lua) adds an item with recipes to pack and unpack it. The [CampGear example](../Developer/examples/CampGear/Scripts/main.lua) adds a food and a tool.
+If an item can't be added, `UE4SS.log` gives the reason. The [CampItems example](../Developer/examples/CampItems/Scripts/main.lua) adds an item with recipes to pack and unpack it. The [CampGear example](../Developer/examples/CampGear/Scripts/main.lua) adds a food and a tool, and the [CampClothes example](../Developer/examples/CampClothes/Scripts/main.lua) adds clothes.
 
 ## Food
 
@@ -77,9 +78,36 @@ What happens when a player cooks your food is copied too.
 
 Copy a tool to make a tool that does the same work. Its strength is copied and can't be changed yet. Only a copy of the Flint Axe (`Item_FlintAxe`) has been tested in the game.
 
+## Clothes
+
+Copy a garment to make one with the same shape. `color` dyes it. Without `color`, it keeps the copied garment's color.
+
+```lua
+scope:defer(api.items.add({
+    mod = "CampClothes",
+    id = "CampLuva",
+    name = "Camp Luva",
+    like = "Item_ClothingHatWoven01_Red",
+    color = "#FFB000"
+}))
+```
+
+| Garment | Shapes to copy |
+| --- | --- |
+| Hats | `Item_ClothingHat01_BarkBrown`, `Item_ClothingHatWoven01_Red` (long), `Item_ClothingHatWoven02_Red` (short), `Item_ClothingHatWoven03_Red` (firm), and the same three ending in `_Tomteluva` |
+| Tops | `Item_ClothingTop01_Blue` (leafy), `Item_ClothingTop02` (woven), `Item_ClothingTop03` (robe) |
+| Bottoms | `Item_ClothingBottom01_Blue` (leafy), `Item_ClothingBottom02` and `Item_ClothingBottom03` (woven) |
+| Cloaks | `Item_MossCloak`, `Item_RenlavMossCloak`, `Item_GromildrMossCloak`. They have no color to change. |
+
+The color mixes with the garment's own texture, so it looks different on wool than on leaves. It only changes the garment on the gnome. The backpack still shows the copied picture unless you add an [icon](#icons).
+
+The game stores the color on a gnome by a name built from `mod` and `id`. Other players need your mod to see it.
+
+A long woven hat and a leafy top in new colors have been tested in the game.
+
 ## What can't be copied
 
-Some items have parts that haven't been tested, such as bows, instruments and stews. The runtime doesn't add a copy of those, and `UE4SS.log` names the part.
+Some items have parts that haven't been tested, such as bows, instruments, stews and gliders. The runtime doesn't add a copy of those, and `UE4SS.log` names the part.
 
 ## Icons
 
@@ -106,7 +134,7 @@ bundle.attach(name, main);
 
 ## Limits, saves and multiplayer
 
-Saves store an item as the path of a game asset, and mods can't add assets. Each custom item takes over one of 28 items that the developers switched off and marked as deprecated. All mods together share those 28 for materials and tools. Foods can only take over the five unused foods, so there is room for five custom foods. A removed mod keeps its places, because saves may still hold its items.
+Saves store an item as the path of a game asset, and mods can't add assets. Each custom item takes over one of 28 items that the developers switched off and marked as deprecated. All mods together share those 28 for materials, tools and clothes. Foods can only take over the five unused foods, so there is room for five custom foods. A removed mod keeps its places, because saves may still hold its items.
 
 The runtime writes each choice to `item-slots.txt` or `food-slots.txt` in `Mods/TrollheimRuntime`, and an item keeps its asset from then on, even while its mod is uninstalled. **Keep both files when you update or reinstall the runtime.** Without them, items in a backpack could turn into other custom items. If one is damaged, the runtime adds no custom items until you fix it.
 

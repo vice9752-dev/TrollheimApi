@@ -2,6 +2,7 @@
 #include <LuaMadeSimple/LuaMadeSimple.hpp>
 #include <trollheim/items.hpp>
 #include "content_text.hpp"
+#include <cstdio>
 #include <stdexcept>
 
 namespace trollheim::items {
@@ -34,6 +35,12 @@ Item::Item(const Definition& value) {
     if (!value.icon.empty()) item += ",icon=" + literal(value.icon);
     if (value.weight) item += ",weight=" + std::to_string(*value.weight);
     if (value.stack) item += ",stack=" + std::to_string(*value.stack);
+    if (value.color) {
+        if (*value.color > 0xFFFFFF) throw std::invalid_argument("Expected a color written as 0xRRGGBB");
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "#%06X", *value.color);
+        item += ",color=" + literal(hex);
+    }
     std::string food;
     const auto effect = [&](const char* name, const std::optional<int>& level) {
         if (!level) return;

@@ -29,10 +29,11 @@ end
 ---@field name string
 ---@field description? string
 ---@field flavor? string Shown in italics below the description.
----@field like string Game material, food or tool to copy, such as "Item_TwinedRope".
+---@field like string Game material, food, tool or garment to copy, such as "Item_TwinedRope".
 ---@field icon? string PNG in your mod folder, such as "icons/bundle.png". Defaults to the copied item's icon.
 ---@field weight? integer Defaults to the copied item's.
 ---@field stack? integer Defaults to the copied item's.
+---@field color? string "#RRGGBB", only when like is a garment with a color. Defaults to the copied garment's.
 ---@field food? TrollheimFood Only when like is a food. Defaults to the copied food's effects.
 
 ---@class TrollheimFood Strength of each effect from 0 (none) to 7 (strongest).
@@ -43,7 +44,7 @@ end
 ---@field burn? integer
 ---@field trauma? integer
 
-local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true, weight=true, stack=true, food=true}
+local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true, weight=true, stack=true, food=true, color=true}
 local effects = {hunger=true, nourished=true, warmth=true, cold=true, burn=true, trauma=true}
 local function number(value, least)
     return value == nil or math.type(value) == "integer" and value >= least and value <= maxNumber
@@ -67,7 +68,7 @@ local function food(value)
     return true
 end
 
--- Add a material, food or tool. Recipes refer to it as "mod/id". Adding the same mod and ID again replaces it.
+-- Add a material, food, tool or garment. Recipes refer to it as "mod/id". Adding the same mod and ID again replaces it.
 ---@param item TrollheimItem
 ---@return fun() remove
 function items.add(item)
@@ -84,6 +85,7 @@ function items.add(item)
     assert(item.icon == nil or iconPath(item.icon), "expected icon as a PNG in your mod folder, such as icons/bundle.png")
     assert(number(item.weight, 0), "expected a weight from 0 to " .. maxNumber)
     assert(number(item.stack, 1), "expected a stack from 1 to " .. maxNumber)
+    assert(item.color == nil or type(item.color) == "string" and item.color:match("^#%x%x%x%x%x%x$"), "expected a color like #FF0099")
     assert(food(item.food), "expected food effects from 0 to " .. maxEffect .. ", such as {hunger=4}")
     local key = (item.mod .. "/" .. item.id):lower()
     local list, known = keys(), false
@@ -91,7 +93,7 @@ function items.add(item)
     assert(known or #list < maxItems, "too many custom items")
     local serial = bump()
     put("item/" .. key, json.encode({mod=item.mod, id=item.id, name=item.name, description=item.description,
-        flavor=item.flavor, like=item.like, icon=item.icon, weight=item.weight, stack=item.stack, food=item.food, serial=serial}))
+        flavor=item.flavor, like=item.like, icon=item.icon, weight=item.weight, stack=item.stack, food=item.food, color=item.color and item.color:upper(), serial=serial}))
     if not known then list[#list+1] = key; put("index", table.concat(list, " ")) end
     return function()
         local current = get("item/" .. key)

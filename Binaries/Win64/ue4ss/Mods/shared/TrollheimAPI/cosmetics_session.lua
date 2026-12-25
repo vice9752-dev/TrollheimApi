@@ -2,8 +2,8 @@
 -- and puts their buttons on the creation screen.
 local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
-local live = core.live
-local collectionPath = "/Game/Data/Customization/Gnome/GnomeCustomizationCollection.GnomeCustomizationCollection"
+local gnome = require("TrollheimAPI.gnome_colors")
+local live, definition = core.live, gnome.definition
 local slots = {
     hat={tag="Customization.Slot.Hat", page="PageHat", group="ColorPickerGroup"},
     hair={tag="Customization.Slot.Hair", page="PageHair", group="HairColorPickerGroup"},
@@ -11,84 +11,9 @@ local slots = {
 }
 
 local function log(message) print("[TrollheimRuntime] Custom colors: " .. tostring(message) .. "\n") end
-local function definition(path) return assert(live(StaticFindObject(path)), "missing " .. path) end
 
--- Materials take linear light. Hex colors are sRGB.
-local function linear(hex)
-    local function channel(at)
-        local value = tonumber(hex:sub(at, at + 1), 16) / 255
-        return value <= 0.04045 and value / 12.92 or ((value + 0.055) / 1.055) ^ 2.4
-    end
-    return {R=channel(2), G=channel(4), B=channel(6), A=1.0}
-end
-
-local function gameNames(collection, tag, gender)
-    local names = {}
-    local function add(entry)
-        local ok, text = pcall(function() return entry:ToString() end)
-        names[ok and text or entry:get():ToString()] = true
-    end
-    local list = collection:GetAllNamesForParameterSlot({TagName=FName(tag)}, {TagName=FName(gender)})
-    -- UE4SS can return an array as a Lua table or as its own array object.
-    if type(list) == "table" then for _, entry in ipairs(list) do add(entry) end
-    else list:ForEach(function(_, entry) add(entry) end) end
-    return names
-end
-
-local function paint(asset, value)
-    local names = {}
-    asset.VectorParameters:ForEach(function(key) names[#names+1] = key:get():ToString() end)
-    assert(#names > 0, "the game's color has no color values")
-    for _, name in ipairs(names) do asset.VectorParameters:Add(FName(name), value) end
-end
-
-local function slotMap(collection, tag)
-    local found
-    collection.CustomizationParameterAssets:ForEach(function(key, value)
-        if key:get().TagName:ToString() == tag then found = value:get().Map end
-    end)
-    return assert(found, "the gnome has no slot " .. tag)
-end
-
--- Returns the path of an asset that the game resolves by name.
-local function install(collection, name, slot, value)
-    local kismet = definition("/Script/Engine.Default__KismetSystemLibrary")
-    local map = slotMap(collection, slot.tag)
-    local source, original, existing
-    map:ForEach(function(key, param)
-        local entry, id = param:get(), key:get():ToString()
-        if id == name then existing = entry
-        elseif not source and not id:find("^ModColor_") then
-            local asset = live(kismet:LoadAsset_Blocking(entry.EntryAsset))
-            if asset and asset.bShowInCustomizationScreen and #asset.VectorParameters > 0 then
-                source = {id=id, entry=entry, gender=entry.EntryGenderTag.TagName:ToString()}
-                original = asset
-            end
-        end
-    end)
-    -- The game keeps an earlier copy after a script reload. Repaint it instead of adding another.
-    if existing then
-        local asset = assert(live(kismet:LoadAsset_Blocking(existing.EntryAsset)), "an earlier copy is no longer in memory")
-        paint(asset, value)
-        return asset:GetFullName():match("%s(.+)$")
-    end
-    assert(source, "found no game color to copy")
-    -- Write only when Lua and the game read the same map the same way.
-    assert(gameNames(collection, slot.tag, source.gender)[source.id], "the game's color list has an unexpected layout")
-    local manager = assert(live(FindFirstOf("VallhundAssetManager")), "the asset manager is unavailable")
-    local copy = live(StaticConstructObject(original:GetClass(), original:GetOuter(), FName(name),
-        0, 0, false, false, original))
-    assert(copy, "the game did not create a color")
-    -- The collection holds soft references. The asset manager keeps the copy in memory.
-    manager:AddLoadedAsset(copy, "TrollheimAPI")
-    paint(copy, value)
-    map:Add(FName(name), source.entry)
-    local entry = map:Find(FName(name)):get()
-    entry.EntryId = FName(name)
-    entry.EntryAsset = kismet:Conv_ObjectToSoftObjectReference(copy)
-    assert(gameNames(collection, slot.tag, source.gender)[name], "the game did not list the new color")
-    return copy:GetFullName():match("%s(.+)$")
-end
+-- Copy a color that the creation screen shows, so the new one can be shown too.
+local function visible(_, asset) return asset.bShowInCustomizationScreen and #asset.VectorParameters > 0 end
 
 return function(api)
     local cosmetics = api.cosmetics
@@ -151,9 +76,11 @@ return function(api)
         if loaded and current == revision then return end
         local list = {}
         for _, color in ipairs(cosmetics.colors()) do
-            local name, slot, value = cosmetics._assetName(color), slots[color.slot], linear(color.color)
-            local ok, result = pcall(install, collection, name, slot, value)
-            if ok then list[#list+1] = {name=name, slot=slot, value=value, path=result}; reported[name] = nil
+            local name, slot, value = cosmetics._assetName(color), slots[color.slot], gnome.linear(color.color)
+            local ok, result = pcall(gnome.install, collection, name, slot.tag, value, visible)
+            if ok then
+                list[#list+1] = {name=name, slot=slot, value=value, path=result:GetFullName():match("%s(.+)$")}
+                reported[name] = nil
             else report(name, result) end
         end
         items, revision, collectionRef = list, current, core.weakObject(collection)
@@ -162,7 +89,7 @@ return function(api)
 
     local timer = schedule(1000, function()
         if stopped or not cosmetics._revision() then return end
-        local collection = live(StaticFindObject(collectionPath))
+        local collection = live(StaticFindObject(gnome.collection))
         if not collection then return end
         local ok, reason = pcall(refresh, collection)
         if not ok then report("update", reason) end

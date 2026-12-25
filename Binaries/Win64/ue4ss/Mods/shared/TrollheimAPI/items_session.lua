@@ -4,16 +4,18 @@ local core = require("TrollheimAPI.core")
 local live = core.live
 local parts = require("TrollheimAPI.asset_parts")
 local gameItem = require("TrollheimAPI.game_items")
+local gnome = require("TrollheimAPI.gnome_colors")
 local short = parts.short
-local dataPart = "OL_ItemFragment_InventoryData"
+local dataPart, wornPart = "OL_ItemFragment_InventoryData", "InventoryFragment_Customization"
 -- Materials and tools share the unused items. Foods have their own.
 local kinds = {
     item={slots=require("TrollheimAPI.item_slots"), missing="the game has no unused item left"},
     food={slots=require("TrollheimAPI.food_slots"), missing="the game has no unused food left"}
 }
--- Copying these parts was tested in the game. Bows, instruments, stews and clothes have others.
+-- Copying these parts was tested in the game. Bows, instruments, stews and gliders have others.
 local common = {dataPart, parts.look, "OL_InventoryFragment_WorldSettings", "InventoryFragment_VisualRepresentation"}
-kinds.item.parts = {InventoryFragment_Abilities=true, InventoryFragment_CompatibleItem=true, InventoryFragment_CombatEffects=true}
+kinds.item.parts = {InventoryFragment_Abilities=true, InventoryFragment_CompatibleItem=true, InventoryFragment_CombatEffects=true,
+    [wornPart]=true, InventoryFragment_EffectConfigurators=true}
 kinds.food.parts = {InventoryFragment_SimpleProcessing=true}
 for _, kind in pairs(kinds) do
     for _, name in ipairs(common) do kind.parts[name] = true end
@@ -31,6 +33,18 @@ local function unused(class, claimed, name)
     return claimed[name] or not defaults.bIsEnabled and defaults.DisplayName:ToString():find("^DEPRECATED") ~= nil
 end
 
+local function resolve(reference)
+    return live(gnome.definition("/Script/Engine.Default__KismetSystemLibrary"):LoadAsset_Blocking(reference))
+end
+-- Returns the slot and the color of a garment, or nil.
+local function garment(donor)
+    for _, part in ipairs(parts.list(donor)) do
+        if parts.kind(part) == wornPart then
+            return part.CustomizationSlot.TagName:ToString(), resolve(part.CustomizationParameters)
+        end
+    end
+end
+
 local function check(api, item, game)
     local class = gameItem(api, game, item.like)
     local kind = assert(parents[short(class:GetSuperStruct())], item.like .. " cannot be copied yet")
@@ -42,11 +56,27 @@ local function check(api, item, game)
         found = found or name == dataPart
     end
     assert(found, item.like .. " has no inventory data")
+    if item.color then
+        local _, color = garment(class:GetCDO())
+        assert(color, item.like .. " has no color to change")
+    end
     return class:GetCDO(), kind
 end
 
-local function write(target, item, donor, icon)
+-- Returns a reference to the garment's own color. Gnomes and other players look it up by its name.
+local function dye(item, donor)
+    if not live(StaticFindObject(gnome.collection)) then LoadAsset(gnome.collection) end
+    local collection = gnome.definition(gnome.collection)
+    local tag, original = garment(donor)
+    local name = ("ModCloth_%s_%s_%s"):format(tag:match("[^.]*$"), item.mod, item.id)
+    local color = gnome.install(collection, name, tag, gnome.linear(item.color),
+        function(_, asset) return asset:GetAddress() == original:GetAddress() end)
+    return gnome.definition("/Script/Engine.Default__KismetSystemLibrary"):Conv_ObjectToSoftObjectReference(color)
+end
+
+local function write(target, item, donor, icon, color)
     parts.copy(target, donor, icon, function(kind, part)
+        if color and kind == wornPart then part.CustomizationParameters = color end
         if kind ~= dataPart then return end
         if item.weight then part.ItemWeight = item.weight end
         if item.stack then part.MaxStackSize = item.stack end
@@ -123,10 +153,13 @@ return function(api, game, manager, report)
                 claimed[entry.slot] = true
                 api.items._claim(claimed)
                 local class = classes[entry.slot]
-                -- An item without its icon still works, and players may already carry it.
+                -- An item without its icon or color still works, and players may already carry it.
                 local icon, why = parts.icon(manager, kinds.item.slots.mods, entry.item)
                 report(entry.key .. " icon", why)
-                write(class:GetCDO(), entry.item, entry.donor, icon)
+                local dyed, color = true, nil
+                if entry.item.color then dyed, color = pcall(dye, entry.item, entry.donor) end
+                report(entry.key .. " color", not dyed and color or nil)
+                write(class:GetCDO(), entry.item, entry.donor, icon, dyed and color or nil)
                 if entry.kind == kinds.food then writeFood(class:GetCDO(), entry.item, entry.donor) end
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 class:GetCDO().bIsEnabled = true
