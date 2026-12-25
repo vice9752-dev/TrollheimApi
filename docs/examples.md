@@ -10,8 +10,8 @@ I included seven Lua mods and four prebuilt C++ mods in the Developer Kit. To ru
 | [CraftObserver](../Developer/examples/CraftObserver/Scripts/main.lua) | Finish a craft in singleplayer or as host. The log names the station. [Craft events](gameplay-events.md#completed-crafts) |
 | [PartyAlerts](../Developer/examples/PartyAlerts/Scripts/main.lua) | Have a friend join or leave while you're playing. A HUD notification shows who appeared on or disappeared from your roster. [HUD notifications](hud-notifications.md) |
 | [GnomeDyes](../Developer/examples/GnomeDyes/Scripts/main.lua) | Create a world and look for magenta and sky blue on the Hair, Luva and Beard pages. [Gnome colors](custom-cosmetics.md) |
-| [CampItems](../Developer/examples/CampItems/Scripts/main.lua) | Craft a Leaf Bundle from four Kirskal leaves, then unpack it. [Items](custom-items.md) |
-| [CampRecipes](../Developer/examples/CampRecipes/Scripts/main.lua) | Open crafting and look under **Ungrouped Recipes** for a Mossy Cloak and a rope. [Crafting recipes](custom-recipes.md) |
+| [CampItems](../Developer/examples/CampItems/Scripts/main.lua) | Craft a Leaf Bundle from four Ground Elder Leaves (`Item_KirskalLeaf`), then unpack it. [Items](custom-items.md) |
+| [CampRecipes](../Developer/examples/CampRecipes/Scripts/main.lua) | Open crafting and look under **Ungrouped Recipes** for a Mossy Cloak and Twined String. [Crafting recipes](custom-recipes.md) |
 | [CampJournal](../Developer/examples/CampJournal/Scripts/main.lua) | As host, finish a craft, save and reload. The log shows the restored count and last craft time. [Per-world data](world-data.md#working-examples) |
 
 ## C++

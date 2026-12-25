@@ -13,7 +13,7 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | Gnome colors (`api.cosmetics`) | Verified in singleplayer, including after a restart | Other players seeing them |
 | Recipes for existing items (`api.recipes`) | Verified in singleplayer: made by hand, one and two ingredients | Other stations, three or more ingredients, `unlock = "ingredients"`, multiplayer |
 | Multiplayer mod checks (`api.multiplayer`) | Tested offline | Everything that needs two players: the notice, Stay and Leave |
-| New materials (`api.items`) | Tested offline. The probe it is built on was crafted, dropped and reloaded in the game | This version in the game, a restart, multiplayer |
+| New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart | Two mods competing for a slot in the game, multiplayer |
 | Custom icons, and new tools, clothes and food | Planned | |
 | New buildings, hat and clothing shapes | Planned | |
 
@@ -76,6 +76,6 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 
 ## Next
 
-1. Test `Developer/examples/CampItems` in the game: pack and unpack leaves, then check the bundle after a restart.
+1. Give items their own icons. Probe whether a PNG from a mod folder can be loaded as a texture and used as an item icon.
 2. Run a two-player test of mod checks, colors and recipes.
 3. Build the C++ wrappers against the real UE4SS source.

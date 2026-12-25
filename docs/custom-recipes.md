@@ -35,7 +35,7 @@ end
 
 `add` returns a function that removes the recipe. `api.recipes.list()` lists the recipes added on this PC. Your recipes appear under **Ungrouped Recipes**.
 
-Game items must be used by at least one of the game's recipes. To see every recipe and item name, copy `tools/RecipeProbe` to your `Mods` folder, start the game and open `recipe-probe.txt` in that folder. Remove the probe afterwards because it adds a test recipe of its own.
+Game items must be used by at least one of the game's recipes. To see every recipe and item name, copy `tools/RecipeProbe` to your `Mods` folder, start the game and open `recipe-probe.txt` in that folder. Remove the probe afterwards because it adds a test recipe of its own. These names can differ from the ones players see: `Item_KirskalLeaf` is called Ground Elder Leaf in the game.
 
 If a recipe can't be added, `UE4SS.log` gives the reason. The [CampRecipes example](../Developer/examples/CampRecipes/Scripts/main.lua) adds two recipes.
 
