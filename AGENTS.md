@@ -1,6 +1,6 @@
 # Agent guide
 
-A fork of [hiccup444/TrollheimGnomesAPI](https://github.com/hiccup444/TrollheimGnomesAPI), a modding API for Trollheim: Gnomes. This fork builds the two features planned upstream: custom content and multiplayer mod compatibility. Work happens on `multiplayer-compat`.
+TrollheimApi is a modding API for Trollheim: Gnomes, at https://github.com/vice9752-dev/TrollheimApi. It started as a fork of [hiccup444/TrollheimGnomesAPI](https://github.com/hiccup444/TrollheimGnomesAPI) (`upstream`) and is now a project of its own. It adds custom content and multiplayer mod compatibility. Work happens on `multiplayer-compat`, and `main` is what visitors see.
 
 This file holds the current state and what isn't obvious from the code. Update it in the same commit as the change that makes it out of date. Don't log sessions here. Check `git log` and `git status` first, since they may be newer than this file.
 
@@ -27,9 +27,11 @@ The C++ wrappers for colors, items, buildings and recipes are Verified in single
 ## Rules
 
 - Never say something works without a test. Say whether it was tested offline or in the game.
-- Commit and push finished work to this fork (`origin`). Ask the owner before opening a pull request to `upstream`, merging to `main` or publishing a release.
-- The fork is public. Commit with the GitHub no-reply address, and keep names, emails and personal paths out of files and commits.
-- Leave `AGENTS.md`, `CLAUDE.md` and their `.gitignore` lines out of any upstream pull request. Upstream ignores agent files on purpose.
+- Commit and push finished work to `multiplayer-compat`. Ask the owner before updating `main`, publishing a release or opening a pull request to `upstream`.
+- Keep Sniccup's copyright line in `LICENSE`, the credits in `README.md` and `ModAuthors` in Sniccup's examples. The MIT License asks for the first, and much of the code is still Sniccup's.
+- Keep the names that mods use: `TrollheimAPI`, `TrollheimRuntime`, `TrollheimModSettings` and `Trollheim::`. Mods made for the original depend on them.
+- The repository is public. Commit with the GitHub no-reply address, and keep names, emails and personal paths out of files and commits.
+- Leave `AGENTS.md`, `CLAUDE.md`, their `.gitignore` lines and the project's name out of any upstream pull request.
 - Copy files into the game only while it's closed. Mods load at startup, so the owner has to restart the game.
 - Test in the world `World_195` or a new one, never in another save. Unlocked recipes and gnome colors are written to saves.
 - Don't edit or delete saves.
@@ -113,4 +115,4 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 3. Try CampGear and CampClothes with two players.
 4. For the next two-player test, use `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py --round N` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Still open: a guest's view of the host's colors, the notice after creating a gnome, and custom recipes other than the examples.
 5. Test the multiplayer flag of `Developer/examples/NativeCampSupplies` with two players. After changing the example, copy the new DLL to the example and update `SHA256SUMS`.
-6. Release 1.1.0 is packaged but not published. `python tools/package_release.py --sync-metadata` builds both ZIPs in `dist`, and the release notes are there too. The runtime ZIP was installed over the owner's copy, and its tests pass from the unpacked Developer Kit. Tag it `v1.1.0-fork`, so it can't be mistaken for an upstream version. Publish only after the owner agrees.
+6. Release 1.1.0 is packaged but not published. `python tools/package_release.py --sync-metadata` builds both ZIPs in `dist`, and the release notes are there too. The runtime ZIP was installed over the owner's copy, and its tests pass from the unpacked Developer Kit. Tag it `v1.1.0`. Publish only after the owner agrees.

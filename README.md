@@ -1,10 +1,10 @@
-# Sniccup's Trollheim Modding API 1.1.0
+# TrollheimApi 1.1.0
 
-I made this kit for people writing mods for Trollheim: Gnomes. Lua and C++ mods can follow the local gnome across travel and respawn, read the party and backpack, react to crafts and journal changes, and add controls to Settings > Mods. Mods can save their own data with the host's world. Loading an older backup brings back the mod data from that save.
+TrollheimApi is a modding API for Trollheim: Gnomes. Mods can add items, food, tools, clothes, buildings, colors, 3D models and recipes, and check that everyone in a lobby has matching mods. Lua and C++ mods can follow the local gnome across travel and respawn, read the party and backpack, react to crafts and journal changes, and add controls to Settings > Mods. Mods can save their own data with the host's world. Loading an older backup brings back the mod data from that save.
 
 ![Lua and C++ mods use TrollheimAPI to access Trollheim: Gnomes through UE4SS reflection and native helpers.](images/trollheim-api.svg)
 
-This is an unofficial fork of [hiccup444/TrollheimGnomesAPI](https://github.com/hiccup444/TrollheimGnomesAPI) by Sniccup. It adds custom items, buildings, clothes, colors, 3D models and recipes, and a check for matching mods in multiplayer. Please report problems with these features to the fork.
+TrollheimApi started from [Sniccup's Trollheim Modding API](https://github.com/hiccup444/TrollheimGnomesAPI) and is developed separately. [Credits](#credits)
 
 If you're installing someone else's mod, get the **Runtime** ZIP. If you're writing one, get the **Developer Kit** ZIP. It includes the runtime, the [example mods](docs/examples.md) and the [C++ project](Developer/native).
 
@@ -81,6 +81,14 @@ Each call to `api.observe()`, `api.onPlayerReady()` or `api.watchWorld()` also s
 - Custom foods, tools and clothes were tested in singleplayer. Materials, furniture and the multiplayer check were also tested with two players.
 - Everything was tested on game build 27576488. A game update can break it.
 
+## Credits
+
+[Sniccup](https://github.com/hiccup444) made the [original API](https://github.com/hiccup444/TrollheimGnomesAPI). The runtime, settings menu, gameplay observers, events, HUD messages, world data, C++ base, game reference and much of the guide come from it. TrollheimApi adds custom content and the multiplayer mod check.
+
+Mods still load `TrollheimAPI`, so mods made for version 1.0.0 of the original should work with this runtime. Both use the same folders, so install only one of them.
+
+TrollheimApi is a fan project. It isn't made or endorsed by the developers of Trollheim: Gnomes.
+
 ## License
 
-I publish the API under the [MIT License](LICENSE). Bundled third-party code retains its own notices.
+TrollheimApi is available under the [MIT License](LICENSE). Bundled third-party code retains its own notices.

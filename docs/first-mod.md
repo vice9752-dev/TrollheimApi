@@ -2,7 +2,7 @@
 
 Follow the [Developer Quickstart](developer-quickstart.md) to set up your workspace.
 
-I use [PackReport](../Developer/examples/PackReport/Scripts/main.lua) as a starting point. It prints the local gnome's inventory and the players in the world. Its **ShowParty** checkbox lets you turn the party listing off.
+[PackReport](../Developer/examples/PackReport/Scripts/main.lua) is a good starting point. It prints the local gnome's inventory and the players in the world. Its **ShowParty** checkbox lets you turn the party listing off.
 
 1. [Install the runtime](installation.md). Copy `Developer/examples/PackReport` from the Developer Kit into `Binaries/Win64/ue4ss/Mods`.
 2. Enter a world and press **F7**. Search `Binaries/Win64/ue4ss/UE4SS.log` for `[PackReport]`.
@@ -36,6 +36,6 @@ Binaries/Win64/ue4ss/Mods/BackpackWeight/enabled.txt
 Binaries/Win64/ue4ss/Mods/BackpackWeight/Scripts/main.lua
 ```
 
-List the Trollheim UE4SS package and the Trollheim API Runtime as requirements. Ship your mod's own files. To give players a settings page, [register a settings schema](settings.md).
+List the Trollheim UE4SS package and the TrollheimApi Runtime as requirements. Ship your mod's own files. To give players a settings page, [register a settings schema](settings.md).
 
 [Guide contents](../README.md)

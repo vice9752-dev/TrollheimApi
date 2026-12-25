@@ -1,10 +1,10 @@
-# Install the Trollheim API
+# Install TrollheimApi
 
 1. Close Trollheim and download the game-specific UE4SS 4.0.0 package. [UE4SS for TROLLHEIM GNOMES on Nexus Mods](https://www.nexusmods.com/trollheimgnomes/mods/3)
 2. In Steam, right-click Trollheim and choose **Manage > Browse local files**.
 3. Open the inner `TrollheimGnomes` folder, where you see `Binaries` and `Content`.
 4. Extract the UE4SS ZIP here if you have not already installed it. The inner game folder should now contain `Binaries/Win64/dwmapi.dll` and `Binaries/Win64/ue4ss/UE4SS.dll`.
-5. Extract the **Trollheim API Runtime** ZIP into the same inner game folder and merge the `Binaries` folders. If you're using the Developer Kit, copy its `Binaries` folder here instead.
+5. Extract the **TrollheimApi Runtime** ZIP into the same inner game folder and merge the `Binaries` folders. If you're using the Developer Kit, copy its `Binaries` folder here instead.
 
 Under `Binaries/Win64/ue4ss/Mods`, check for these files after extraction.
 

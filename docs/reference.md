@@ -12,7 +12,7 @@ The reference lists members declared by each type. Look under the base type for 
 
 ## Follow an inherited type in Unreal Editor
 
-For engine classes, open any blank Unreal project and choose **Tools > Class Viewer**. I used Unreal Editor 5.4 for these screenshots. The kit runs against Trollheim itself, and its game-specific classes are in the offline reference.
+For engine classes, open any blank Unreal project and choose **Tools > Class Viewer**. These screenshots show Unreal Editor 5.4. The kit runs against Trollheim itself, and its game-specific classes are in the offline reference.
 
 ![Tools menu in Unreal Editor with Class Viewer under Tools](images/editor-tools.png)
 

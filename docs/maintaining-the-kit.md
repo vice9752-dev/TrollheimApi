@@ -4,7 +4,7 @@
 
 Set the release version in [version.lua](../Binaries/Win64/ue4ss/Mods/shared/TrollheimAPI/version.lua). After rebuilding any DLL or changing that version, run `python tools/package_release.py --sync-metadata` from the repository root. Review the README title and [SHA-256 manifest](../SHA256SUMS) alongside the binaries before committing. A normal packaging run checks both and fails if either is stale.
 
-The runtime ZIP carries checksums for its four helpers. The Developer Kit and repository manifest also cover the four compiled example mods. The [CMake project](../Developer/native/CMakeLists.txt) lists each target and its sources. A matching hash identifies the bytes shipped in that release. It does not verify how a binary was built.
+The runtime ZIP carries checksums for its four helpers. The Developer Kit and repository manifest also cover the five compiled example mods. The [CMake project](../Developer/native/CMakeLists.txt) lists each target and its sources. A matching hash identifies the bytes shipped in that release. It does not verify how a binary was built.
 
 ## Run the API tests
 

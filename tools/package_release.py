@@ -32,7 +32,7 @@ def guide_files(readme):
 
 
 def package(label, paths, readme, base=ROOT):
-    target = ROOT / "dist" / f"Trollheim-API-{label}-{VERSION}.zip"
+    target = ROOT / "dist" / f"TrollheimApi-{label}-{VERSION}.zip"
     target.parent.mkdir(exist_ok=True)
     entries = [("README.md", readme)]
     for image in re.findall(r"!\[[^\]]*\]\((images/[\w.-]+)\)", readme.read_text(encoding="utf-8")):
@@ -94,7 +94,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     readme = ROOT / "README.md"
     current = readme.read_text(encoding="utf-8")
-    heading = "# Sniccup's Trollheim Modding API "
+    heading = "# TrollheimApi "
     if not current.startswith(heading):
         raise ValueError("Missing release heading in README.md")
     updated = heading + VERSION + "\n" + current.partition("\n")[2]

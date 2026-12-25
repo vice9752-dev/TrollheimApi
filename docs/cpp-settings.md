@@ -1,10 +1,10 @@
 # Add a C++ mod to Settings > Mods
 
-I included **Native Trail Markers** as a small UE4SS mod you can run or use as a template. Its DLL registers four controls, reads their current values and applies presets through the same settings page.
+**Native Trail Markers** is a small UE4SS mod you can run or use as a template. Its DLL registers four controls, reads their current values and applies presets through the same settings page.
 
 ## Run the example
 
-1. [Install the Trollheim API Runtime](installation.md).
+1. [Install the TrollheimApi Runtime](installation.md).
 2. From the Developer Kit, copy [NativeTrailMarkers](../Developer/examples/NativeTrailMarkers) to `Binaries/Win64/ue4ss/Mods`. It contains `enabled.txt` and `dlls/main.dll`.
 3. Start the game and open **Settings > Mods > Native Trail Markers (NativeTrailMarkers)**. Change **Marker style** to **Dot** and adjust **Marker scale**.
 4. In an enabled game console, enter `tg.trailpreset show` to read the current values. Enter `tg.trailpreset compact` to set the style to Dot, scale to 0.75 and range to 50 m with markers visible. The `wide` preset uses Compass, 1.5 and 250 m.

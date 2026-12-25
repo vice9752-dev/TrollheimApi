@@ -1,6 +1,6 @@
 # Example mods
 
-I included ten Lua mods and four prebuilt C++ mods in the Developer Kit. To run one, [install the runtime](installation.md), close Trollheim and copy the example's whole folder from `Developer/examples` to `Binaries/Win64/ue4ss/Mods`. Start the game and enter a world. For examples that print a message, open `Binaries/Win64/ue4ss/UE4SS.log` and search for the mod name in brackets.
+The Developer Kit has ten Lua mods and five prebuilt C++ mods. To run one, [install the runtime](installation.md), close Trollheim and copy the example's whole folder from `Developer/examples` to `Binaries/Win64/ue4ss/Mods`. Start the game and enter a world. For examples that print a message, open `Binaries/Win64/ue4ss/UE4SS.log` and search for the mod name in brackets.
 
 ## Lua
 
@@ -29,7 +29,7 @@ The folders under `Developer/examples` include the compiled DLLs. The links belo
 | [NativeWorldNotes](../Developer/native/world_notes.cpp) | Load a host world, save and reload it. Look for the visit count increasing in the log. [Per-world data](world-data.md#working-examples) |
 | [NativeCampSupplies](../Developer/native/camp_supplies.cpp) | Craft an Autumn Bundle from two Kirskal leaves and build a Bundle Wall with it. The gnome creation screen gets a Moss beard color. [C++ mods](cpp.md) |
 
-Here's what CampJournal, NativePartyReport and NativeWorldNotes printed when I loaded a host world.
+Here's what CampJournal, NativePartyReport and NativeWorldNotes printed in a host world.
 
 ![UE4SS.log excerpt with the restored craft count, local party report and host visit count](images/example-output.png)
 
