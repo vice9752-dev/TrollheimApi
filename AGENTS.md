@@ -16,7 +16,7 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart | Two mods competing for a slot in the game, multiplayer |
 | Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack | The crafting screen, multiplayer |
 | New tools, clothes and food | Planned | |
-| New buildings | In progress: `tools/BuildingProbe` ran in a simulated game | Everything in the real game |
+| New buildings | In progress, no API yet. In the game, `tools/BuildingProbe` listed a table in the building menu and placed it | Saving, a restart, removing one, multiplayer |
 | New hat and clothing shapes | Planned | |
 
 The C++ wrappers for all four have only been compiled against stand-in headers. A real build needs the setup in [developer-quickstart.md](docs/developer-quickstart.md), including a GitHub account linked to Epic Games.
@@ -75,12 +75,12 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 - To write an array of structs, copy an array of the right length from another asset, then change its entries in place. Building one from a Lua table is untested here.
 - **Icons:** the game shows a PNG loaded at runtime once the item's icon field refers to it. `KismetRenderingLibrary:ImportFileAsTexture2D` is in the game's program but not in `reference.json`, which only covers the game's own modules. Loaded textures have no smaller versions, so keep icons near the size they are drawn at.
 - The CampItems picture comes from `Developer/design/leaf-bundle.figcraft`. Export it with `figcraft-cli export --scale 0.5 --out <png> <figcraft>`.
-- **Buildings:** a definition such as `Tile_Table_1x1_01` is an item with a `BaseType` (the actor) and `StructureData` (meshes and sockets). Plain furniture uses the shared `PlaceableProp` actor, so its look is all data. Saves store a placed one as the asset ID `PlaceableProp` / `Default__Tile_<name>_C`.
+- **Buildings:** a definition such as `Tile_Table_1x1_01` is an item with a `BaseType` (the actor) and `StructureData` (meshes and sockets). Plain furniture uses the shared `PlaceableProp` actor, so its look is all data. Saves store a placed one as the asset ID `PlaceableProp` / `Default__Tile_<name>_C`. The unused ones have no "DEPRECATED" name and most are still enabled, so only their switched-off recipes show that they are unused.
 - UE4SS can return an array as a Lua table or as an array object. Handle both.
 - `FindAllOf` took about 23 ms. Don't call it from a timer.
 
 ## Next
 
-1. New buildings. `tools/BuildingProbe` rewrites the unused `Tile_BirdsNest`. Run it, then check that the table can be placed, is saved and comes back after a restart.
+1. New buildings. `tools/BuildingProbe` rewrites the unused `Tile_BirdsNest`. Check that a placed table is saved and comes back after a restart, then build `api.buildings` on it.
 2. Run a two-player test of mod checks, colors, recipes and items.
 3. Build the C++ wrappers against the real UE4SS source.
