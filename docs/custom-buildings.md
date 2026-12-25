@@ -2,7 +2,7 @@
 
 Your mod can add new furniture, seats, crafting stations, walls and floors to the building menu with its own name, icon, text and cost.
 
-A building copies a game building, such as a table or a wall, with its look, size and what it does. Your own models aren't supported yet. Neither are buildings with a program of their own, such as beds, chests, storage shelves, fireplaces, anvils and cooking pots. Seats, stations and walls are new here. Copies of a stool and a wall could be placed in a test, but sitting, crafting and floors haven't been tried in the game.
+A building copies a game building, such as a table or a wall, with its look, size and what it does. Your own models aren't supported yet. Neither are buildings with a program of their own, such as beds, chests, storage shelves, fireplaces, anvils and cooking pots. Seats, stations and walls are new here. In the game, a gnome could sit on a copied stool, and a copied workbench and wall could be placed. Crafting at a copied station and floors haven't been tried. A copied station may look wrong in some places, because a different model it uses there isn't copied yet.
 
 ## Lua
 

@@ -1,4 +1,4 @@
--- Tests models built while the game runs, in memory. Needs the CampFurniture example for its picture.
+-- Tests models built while the game runs, in memory. Needs the CampFurniture example.
 --   Camp Sail: a triangular wall with a picture on it, through api.buildings with a swapped model.
 --   Camp Bucket, now named Camp Cone Hat: a hat item whose model is built here. Whoever wears it gets the model.
 --   Camp Nightcap: a hat with a model from the game's files that no item uses.
@@ -64,9 +64,10 @@ end
 
 local function live(object) return object and object:IsValid() and object or nil end
 local function short(object) return live(object) and object:GetFName():ToString() or "none" end
-local function find(path) return assert(live(StaticFindObject(path)) or live(LoadAsset(path)) or live(StaticFindObject(path)), "not loaded: " .. path) end
+-- assert returns its message too, and the game refuses a call with an extra value. The brackets drop it.
+local function find(path) return (assert(live(StaticFindObject(path)) or live(LoadAsset(path)) or live(StaticFindObject(path)), "not loaded: " .. path)) end
 local function kismet() return find("/Script/Engine.Default__KismetSystemLibrary") end
-local function manager() return assert(live(FindFirstOf("VallhundAssetManager")), "no asset manager") end
+local function manager() return (assert(live(FindFirstOf("VallhundAssetManager")), "no asset manager")) end
 local function keep(object) manager():AddLoadedAsset(object, "ShapeProbe"); return object end
 local function resolve(reference) return live(kismet():LoadAsset_Blocking(reference)) end
 local function placed(slots, name)
@@ -99,6 +100,25 @@ local function call(path, values)
     return object[name](object, table.unpack(args, 1, #names))
 end
 local GEOMETRY = "/Script/GeometryScriptingCore.GeometryScriptLibrary_"
+
+-- api.buildings leaves out ArtMeshOverrides, which changes the model for some placements. Only some stations have it.
+local function overrides(name, path)
+    local target = assert(placed(buildingSlots, name), "the runtime has not added it"):GetCDO()
+    local donor = assert(live(api.assets.blueprintClass(path)), "nothing to copy"):GetCDO()
+    out("  %s has %d other models, the original %d", name, #target.ArtMeshOverrides, #donor.ArtMeshOverrides)
+    donor.ArtMeshOverrides:ForEach(function(key, value)
+        local tag, entry = key:get().TagName:ToString(), value:get()
+        local move = entry.LocalTransform.Translation
+        out("  %s uses %s moved %.0f %.0f %.0f", tag, short(resolve(entry.MeshAsset)), move.X, move.Y, move.Z)
+        if #target.ArtMeshOverrides == 0 then
+            save("  adding it")
+            target.ArtMeshOverrides:Add(key:get(), entry)
+        end
+    end)
+    target.ArtMeshOverrides:ForEach(function(key, value)
+        out("  %s now uses %s for %s", name, short(resolve(value:get().MeshAsset)), key:get().TagName:ToString())
+    end)
+end
 
 -- Which building pieces can players cycle to?
 local function variants()
@@ -169,8 +189,8 @@ local function paint(path, name, bases, texture, color)
     out("  %s from %s, changed %s", name, short(parent), table.concat(set, ", "))
     return material
 end
-local function picture()
-    local path = folder:match("^(.*/)[^/]+$") .. "CampFurniture/icons/camp-table.png"
+local function picture(file)
+    local path = folder:match("^(.*/)[^/]+$") .. file
     local texture = assert(live(find("/Script/Engine.Default__KismetRenderingLibrary"):ImportFileAsTexture2D(manager(), path)), "no picture")
     return keep(texture)
 end
@@ -254,17 +274,6 @@ local function fill(target)
     end
     call(GEOMETRY .. "MeshNormalsFunctions:SetPerVertexNormals", {TargetMesh=target})
 end
-local function convert(material)
-    local source = keep(assert(live(StaticConstructObject(find("/Script/GeometryFramework.DynamicMesh"), manager(), FName("ShapeProbe_Source"))), "no source"))
-    fill(source)
-    local mesh = keep(assert(live(StaticConstructObject(find("/Script/Engine.StaticMesh"), manager(), FName("ShapeProbe_Converted"))), "no mesh"))
-    mesh:AddMaterial(material)
-    local outcome = {}
-    call(GEOMETRY .. "StaticMeshFunctions:CopyMeshToStaticMesh", {FromDynamicMesh=source, ToStaticMeshAsset=mesh, Options={}, TargetLod={},
-        Outcome=outcome, bUseSectionMaterials=false})
-    out("  converting gave %s and %d triangles", tostring(outcome.Outcome), mesh:GetNumTriangles(0))
-end
-
 -- Hats
 local function giveShape(hat)
     local class = assert(placed(itemSlots, hat.name), "the runtime has not added it")
@@ -306,7 +315,8 @@ end
 local hatModel, hatMaterial
 local gnomes = {}
 local function track(component)
-    if not live(component) then return end
+    -- Every class has a hidden template, which is not in the world.
+    if not live(component) or component:GetFullName():find("Default__", 1, true) then return end
     for _, gnome in ipairs(gnomes) do if core.weakMatches(gnome.ref, component) then return end end
     local ref = core.weakObject(component)
     if ref then gnomes[#gnomes+1] = {ref=ref} end
@@ -372,17 +382,19 @@ local function apply()
     guarded(HATS[2].name, giveShape, HATS[2])
     local _, bases = guarded("listing materials", settings)
     bases = type(bases) == "table" and bases or {}
-    local ok, texture = risky("picture", picture)
-    local painted, sail = risky("sail material", paint, MATERIALS .. "M_Vallhund_Basic.M_Vallhund_Basic", "ShapeProbe_Picture", bases, ok and texture or nil)
-    local colored, orange = risky("hat material", paint, MATERIALS .. "M_SingleColor.M_SingleColor", "ShapeProbe_Orange", bases, nil, {R=1, G=0.25, B=0.02, A=1})
-    hatMaterial = colored and orange or find(MATERIALS .. "M_SingleColor.M_SingleColor")
+    risky("workbench models", overrides, "Camp Workbench", "/Game/Data/Construction/Definitions/Stations/Tile_Workbench.Tile_Workbench")
+    local basic = MATERIALS .. "M_Vallhund_Basic.M_Vallhund_Basic"
+    local ok, texture = risky("picture", picture, "CampFurniture/icons/camp-table.png")
+    local painted, sail = risky("sail material", paint, basic, "ShapeProbe_Picture", bases, ok and texture or nil)
+    local orange, stripes = risky("hat picture", picture, "ShapeProbe/hat.png")
+    local colored, cloth = risky("hat material", paint, basic, "ShapeProbe_Cloth", bases, orange and stripes or nil)
+    hatMaterial = colored and cloth or find(basic)
     risky("sail model", buildSail, painted and sail or hatMaterial)
     local made, model = risky("hat model", function()
         local corners, triangles = lathe(HAT, 16)
         return buildModel("ShapeProbe_Hat", hatMaterial, corners, triangles)
     end)
     hatModel = made and model or nil
-    risky("converting", convert, hatMaterial)
     out("Ready")
 end
 

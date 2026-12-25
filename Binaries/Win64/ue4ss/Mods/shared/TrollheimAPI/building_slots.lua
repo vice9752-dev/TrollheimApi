@@ -10,8 +10,8 @@ local function add(kind, folder, list)
     end
 end
 add("PlaceablePropDefinition", "Stations", {"Tile_BirdsNest", "Tile_Pantry", "Tile_ZiplinePole"})
-add("TileDefinition", "ConstructionTiles", {"Tile_T_F_Wall_Quarter", "Tile_T_F_Wall_Half", "Tile_Stair_1_01",
-    "Tile_Stair_2_01", "Tile_Stair_C_2_01", "Tile_Stair_C_4_01"})
+add("TileDefinition", "ConstructionTiles", {"Tile_Stair_1_01", "Tile_Stair_2_01",
+    "Tile_Stair_C_2_01", "Tile_Stair_C_4_01", "Tile_Stick_1H", "Tile_Stick_2H"})
 local slots = require("TrollheimAPI.slot_file")("building-slots.txt", names, paths)
 slots.kinds = kinds
 return slots
