@@ -15,7 +15,8 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | Multiplayer mod checks (`api.multiplayer`) | Verified with two players: the guest's list of missing, different and extra mods, Stay, Leave, the notice, and no notice when the mods match | The notice after creating a gnome, more than two players |
 | New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart. With two players: a guest picked up one the host dropped | Two mods competing for a slot in the game |
 | Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack. A guest sees it too | The crafting screen |
-| New tools, clothes and food | Planned | |
+| New food and tools | In progress: `tools/GearProbe` tries both and has only run in a simulation | Everything in the game |
+| New clothes | Planned | |
 | New furniture (`api.buildings`) | Verified in singleplayer: listed in the building menu with its own icon, text and cost, placed and saved. With two players: a guest saw the right model, placed one and removed one, and tables were still there after both rejoined. With `tools/BuildingProbe`, which uses the same method, a table was kept after a full restart and removing one gave the leaves back | A full restart after placing one through the API, the Pantry and ZiplinePole slots |
 | Walls, seats, stations and other buildings | Planned | |
 | New hat and clothing shapes | Planned | |
@@ -86,6 +87,7 @@ A new `_session` module also needs a stub line in the tests that load the runtim
 
 ## Next
 
-1. Finish checking `api.buildings` with the CampFurniture example: restart the game after placing a table.
-2. For the next two-player test, use `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py --round N` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Still open: a guest's view of the host's colors, the notice after creating a gnome, and custom recipes other than the examples.
-3. Build the C++ wrappers against the real UE4SS source.
+1. Read `gear-probe.txt` from GearProbe's folder in the game. It turns `Item_BlackberryJam` into a food and `Item_Cloth` into an axe. If both work, add them to `api.items`. Foods need one of the five switched-off foods (four jams and `Item_LurasMoonAle`), because the food settings belong to the item's class.
+2. Finish checking `api.buildings` with the CampFurniture example: restart the game after placing a table.
+3. For the next two-player test, use `tools/LobbyTest/Lobby test.txt`. `python tools/package_lobby_test.py --round N` builds the guest's ZIP in `dist`. The host installs `tools/LobbyTest` with an added `host.txt`. Both PCs write `lobby-test.txt`. Still open: a guest's view of the host's colors, the notice after creating a gnome, and custom recipes other than the examples.
+4. Build the C++ wrappers against the real UE4SS source.
