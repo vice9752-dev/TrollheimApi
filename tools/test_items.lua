@@ -84,7 +84,7 @@ io.open = function(path, mode)
         if not picture then return nil, "no such file", 2 end
         return {read=function(_, count) return picture:sub(1, count) end, seek=function() return #picture end, close=function() end}
     end
-    if not path:find("item-slots", 1, true) then return realOpen(path, mode) end
+    if not path:find("%-slots%.txt") then return realOpen(path, mode) end
     if mode == "r" then
         if broken == "read" then return nil, "denied", 13 end
         if not files[path] then return nil, "missing", 2 end
@@ -113,7 +113,8 @@ local function fails(changes, why)
 end
 fails({mod="../x"}, "folder name"); fails({id="a b"}, "letters and digits"); fails({name=" "}, "expected a name")
 fails({name="<b>x"}, "expected a name"); fails({description="a\nb"}, "description"); fails({flavor=("x"):rep(241)}, "flavor")
-fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, "stack"); fails({colour="x"}, "unknown item field")
+fails({like="Rope"}, "as like"); fails({weight=-1}, "weight"); fails({stack=0}, "stack"); for _, bad in ipairs({1, {}, {hunger=8}, {hunger=-1}, {hunger=1.5}, {speed=1}}) do fails({food=bad}, "food effects") end
+fails({colour="x"}, "unknown item field")
 for _, bad in ipairs({"x", "x.jpg", "../x.png", "a/../x.png", "/x.png", "C:/x.png", "a\\x.png", "a//x.png", ".png", "a/.png", "x .png", 1}) do
     fails({icon=bad}, "expected icon")
 end
@@ -134,16 +135,33 @@ recipes.add(recipe("Unpack", "Item_Leaf", {["Camp/Bundle"]=1}))
 -- The game
 local slots = require("TrollheimAPI.item_slots")
 assert(#slots.names == 28 and slots.path:find("TrollheimRuntime/item%-slots%.txt$"))
-local ghosts = {}
+local foodSlots = require("TrollheimAPI.food_slots")
+assert(#foodSlots.names == 5 and foodSlots.path:find("TrollheimRuntime/food%-slots%.txt$"))
+local ghosts, consumable = {}, object(nil, "ConsumableItemDefinition")
+local numbers = {"HungerBuff", "NourishedBuff", "WarmthBuff", "ColdBuff", "BurnBuff", "TraumaBuff", "Tier",
+    "TierAdjustment", "ConsumeDuration", "ConsumeDurationAdjustment", "LevelMultiplier"}
+local function edible(class, value)
+    local defaults = class:GetCDO()
+    local raw = getmetatable(defaults).__index
+    for _, name in ipairs(numbers) do raw[name] = value end
+    raw.UseManualConsumeDuration, raw.ShouldGiveDefaultConsumeAbility, raw.CueTag = false, true, "cue" .. value
+    raw.ConsumableEffects, raw.ConsumableGE = array({}), array({})
+    return class
+end
 local function loadSlots()
     for _, name in ipairs(slots.names) do
         ghosts[name] = item(slots.paths[name] .. "_C", name, {off=true, title="DEPRECATED " .. name})
+    end
+    for _, name in ipairs(foodSlots.names) do
+        ghosts[name] = edible(item(foodSlots.paths[name] .. "_C", name, {off=true, title="DEPRECATED " .. name, parent=consumable}), 0)
     end
 end
 loadSlots()
 local leaf, rope = item(nil, "Item_Leaf"), item(nil, "Item_Rope")
 local sword = item(nil, "Item_Sword", {extra="InventoryFragment_Abilities"})
-local food = item(nil, "Item_Food", {parent=object(nil, "ConsumableItemDefinition")})
+local food = edible(item(nil, "Item_Food", {parent=consumable, extra="InventoryFragment_SimpleProcessing"}), 2)
+local bow, stew = item(nil, "Item_Bow", {extra="InventoryFragment_Ranged"}), item(nil, "Item_Stew", {parent=consumable, extra="InventoryFragment_ReturnableVessel"})
+local hat = item(nil, "Item_Hat", {parent=object(nil, "HatDefinition")})
 local all = {}
 local function gameRecipe(name, enabled, input, output)
     all[#all+1] = record({Enabled=enabled, InputItems=array({{ItemId=input, Amount=1}}), OutPutItem=output, OutputAmount=1,
@@ -151,7 +169,8 @@ local function gameRecipe(name, enabled, input, output)
         SpecialItems=array({}), OtionalAdditionalOutputItems=array({})}, object("/R." .. name, name))
 end
 gameRecipe("Recipe_Bandage", true, leaf, rope); gameRecipe("Recipe_Sword", true, leaf, sword)
-gameRecipe("Recipe_Food", true, leaf, food); gameRecipe("Recipe_Brick", false, leaf, ghosts.Item_Brick)
+gameRecipe("Recipe_Bow", true, leaf, bow); gameRecipe("Recipe_Stew", true, leaf, stew); gameRecipe("Recipe_Hat", true, leaf, hat)
+gameRecipe("Recipe_Food", true, leaf, food); gameRecipe("Recipe_Jam", false, leaf, ghosts.Item_ForestJam); gameRecipe("Recipe_Brick", false, leaf, ghosts.Item_Brick)
 for i = 1, 4 do gameRecipe("DEPRECATED_Recipe_" .. i, false, leaf, ghosts.Item_Wood) end
 local library = object("/Script/VallhundGame.Default__OL_AssetManagerFunctionLibrary", "Library")
 function library:GetPrimaryAssetObjectList(_, result) for i, value in ipairs(all) do result[i] = value end end
@@ -250,19 +269,45 @@ assert(find("Camp Bundle") == slot)
 local third = find("Third")
 stop(); values["TrollheimAPI/1/items/claimed"] = ""; values["TrollheimAPI/1/recipes/claimed"] = ""
 loadSlots()
-for i = 5, 8 do all[i].Enabled = false end
+for _, value in ipairs(all) do
+    if value:GetFName():ToString():find("^DEPRECATED") then value.Enabled = false end
+end
 stop = session(api); tick()
 assert(find("Camp Bundle") == slot and find("Third") == third, "a restart moved an item")
 
--- Only plain materials can be copied, and slots are not game items.
+-- Tools use the same slots as materials, foods have their own, and both keep them.
+local removeSword = items.add(base({id="Sword", name="Camp Sword", like="Item_Sword"}))
+local removeSnack = items.add(base({id="Snack", name="Camp Snack", like="Item_Food", food={hunger=7, warmth=0}}))
+tick()
+local blade, snack = assert(find("Camp Sword")), assert(find("Camp Snack"), table.concat(printed))
+assert(slots.paths[blade] and foodSlots.paths[snack] and #ghosts[blade]:GetCDO().Fragments.list == 3)
+assert(files[foodSlots.path] == "camp/snack " .. snack .. "\n" and not files[slots.path]:find("snack"))
+local eaten = ghosts[snack]:GetCDO()
+assert(eaten.HungerBuff == 7 and eaten.WarmthBuff == 0 and eaten.NourishedBuff == 2 and eaten.Tier == 2 and eaten.CueTag == "cue2")
+assert(food:GetCDO().HungerBuff == 2 and food:GetCDO().WarmthBuff == 2, "changed the copied food")
+items.add(base({id="Snack", name="Camp Snack", like="Item_Food"})); tick()
+assert(find("Camp Snack") == snack and eaten.HungerBuff == 2 and eaten.WarmthBuff == 2, "kept old effects")
+local extra = {}
+for i = 1, 5 do extra[i] = items.add(base({id="Meal" .. string.char(64 + i), name="Meal" .. i, like="Item_Food"})) end
+tick()
+assert(logged("the game has no unused food left") and find("Camp Snack") == snack and find("Camp Bundle") == slot)
+for _, remove in ipairs(extra) do remove() end
+items.add(base({id="Snack", name="Camp Snack", like="Item_Food"}))()
+removeSword(); tick()
+assert(not find("Camp Sword") and not find("Camp Snack"))
+
+-- Other kinds cannot be copied yet, and slots are not game items.
 local function rejected(changes, why)
     changes.id = "Bad"; changes.name = "Bad"
     local remove = items.add(base(changes)); tick()
     assert(logged(why) and not find("Bad") and find("Camp Bundle") == slot, why)
     remove()
 end
-rejected({like="Item_Sword"}, "Item_Sword is not a plain material")
-rejected({like="Item_Food"}, "Item_Food is not a plain material")
+rejected({like="Item_Bow"}, "Item_Bow cannot be copied yet, because it has InventoryFragment_Ranged")
+rejected({like="Item_Stew"}, "because it has InventoryFragment_ReturnableVessel")
+rejected({like="Item_Hat"}, "Item_Hat cannot be copied yet")
+rejected({food={hunger=1}}, "Item_Rope is not a food")
+rejected({like="Item_ForestJam"}, "no game recipe uses the item Item_ForestJam")
 rejected({like="Item_Brick"}, "no game recipe uses the item Item_Brick")
 
 -- Without a trustworthy file nothing is placed, so saved items cannot turn into others.

@@ -1,14 +1,29 @@
 -- Rewrites unused game items into the items mods added. recipes_session calls this before it adds
 -- recipes, because recipes can use custom items.
 local core = require("TrollheimAPI.core")
-local slots = require("TrollheimAPI.item_slots")
 local live = core.live
 local parts = require("TrollheimAPI.asset_parts")
 local short = parts.short
 local dataPart = "OL_ItemFragment_InventoryData"
--- Copying these parts was tested in the game. Tools, clothes and food have others.
-local plainParts = {[dataPart]=true, [parts.look]=true,
-    OL_InventoryFragment_WorldSettings=true, InventoryFragment_VisualRepresentation=true}
+-- Materials and tools share the unused items. Foods have their own.
+local kinds = {
+    item={slots=require("TrollheimAPI.item_slots"), missing="the game has no unused item left"},
+    food={slots=require("TrollheimAPI.food_slots"), missing="the game has no unused food left"}
+}
+-- Copying these parts was tested in the game. Bows, instruments, stews and clothes have others.
+local common = {dataPart, parts.look, "OL_InventoryFragment_WorldSettings", "InventoryFragment_VisualRepresentation"}
+kinds.item.parts = {InventoryFragment_Abilities=true, InventoryFragment_CompatibleItem=true, InventoryFragment_CombatEffects=true}
+kinds.food.parts = {InventoryFragment_SimpleProcessing=true}
+for _, kind in pairs(kinds) do
+    for _, name in ipairs(common) do kind.parts[name] = true end
+end
+local parents = {OL_InventoryItemDefinition=kinds.item, ConsumableItemDefinition=kinds.food}
+
+local effects = {hunger="HungerBuff", nourished="NourishedBuff", warmth="WarmthBuff", cold="ColdBuff",
+    burn="BurnBuff", trauma="TraumaBuff"}
+local foodFields = {"HungerBuff", "NourishedBuff", "WarmthBuff", "ColdBuff", "BurnBuff", "TraumaBuff", "Tier",
+    "TierAdjustment", "ConsumeDuration", "ConsumeDurationAdjustment", "UseManualConsumeDuration", "LevelMultiplier",
+    "ShouldGiveDefaultConsumeAbility", "ConsumableEffects", "ConsumableGE", "CueTag"}
 
 local function unused(class, claimed, name)
     local defaults = assert(live(class:GetCDO()), "the game item has no data")
@@ -17,15 +32,16 @@ end
 
 local function check(item, game)
     local class = assert(game.items[item.like], "no game recipe uses the item " .. item.like)
-    assert(short(class:GetSuperStruct()) == "OL_InventoryItemDefinition", item.like .. " is not a plain material")
+    local kind = assert(parents[short(class:GetSuperStruct())], item.like .. " cannot be copied yet")
+    assert(kind == kinds.food or not item.food, item.like .. " is not a food")
     local found = false
     for _, part in ipairs(parts.list(class:GetCDO())) do
-        local kind = parts.kind(part)
-        assert(plainParts[kind], item.like .. " is not a plain material")
-        found = found or kind == dataPart
+        local name = parts.kind(part)
+        assert(kind.parts[name], item.like .. " cannot be copied yet, because it has " .. name)
+        found = found or name == dataPart
     end
     assert(found, item.like .. " has no inventory data")
-    return class:GetCDO()
+    return class:GetCDO(), kind
 end
 
 local function write(target, item, donor, icon)
@@ -38,32 +54,47 @@ local function write(target, item, donor, icon)
     parts.text(target, item)
 end
 
+local function writeFood(target, item, donor)
+    for _, field in ipairs(foodFields) do target[field] = donor[field] end
+    local montage = live(donor.MontageOverride)
+    if montage then target.MontageOverride = montage end
+    for effect, level in pairs(item.food or {}) do target[effects[effect]] = level end
+end
+
 -- Returns the class of each placed item by its key.
 return function(api, game, manager, report)
     local list, claimed, placed = api.items.list(), api.items._claimed(), {}
     -- Custom items own these assets, so recipes and copies must not treat them as game items.
-    for _, name in ipairs(slots.names) do game.items[name] = nil end
+    local paths = {}
+    for _, kind in pairs(kinds) do
+        for _, name in ipairs(kind.slots.names) do
+            game.items[name], paths[name] = nil, kind.slots.paths[name]
+        end
+    end
     if #list == 0 and not next(claimed) then return placed end
     local classes = {}
     local function load(name)
-        classes[name] = classes[name] or api.assets.blueprintClass(slots.paths[name])
+        classes[name] = classes[name] or api.assets.blueprintClass(paths[name])
         return live(classes[name])
     end
     for name in pairs(claimed) do
         local class = load(name)
         if class then class:GetCDO().bIsEnabled = false end
     end
-    local saved, taken = slots.load(), {}
-    for _, name in pairs(saved) do taken[name] = true end
+    local saved, taken, changed = {}, {}, {}
+    for _, kind in pairs(kinds) do
+        saved[kind] = kind.slots.load()
+        for _, name in pairs(saved[kind]) do taken[name] = true end
+    end
 
     local entries = {}
     for _, item in ipairs(list) do entries[#entries+1] = {key=(item.mod .. "/" .. item.id):lower(), item=item} end
     table.sort(entries, function(a, b) return a.key < b.key end)
-    local changed = false
     for _, entry in ipairs(entries) do
         local ok, reason = pcall(function()
-            entry.donor = check(entry.item, game)
-            local name = saved[entry.key]
+            local donor, kind = check(entry.item, game)
+            entry.donor, entry.kind = donor, kind
+            local name = saved[kind][entry.key]
             if name then
                 -- A game update can bring an item back. Its saved stacks belong to the game then.
                 if not unused(assert(load(name), "cannot load " .. name), claimed, name) then
@@ -72,19 +103,19 @@ return function(api, game, manager, report)
                 end
             end
             if not name then
-                for _, other in ipairs(slots.order(entry.key)) do
+                for _, other in ipairs(kind.slots.order(entry.key)) do
                     local class = not taken[other] and load(other)
                     if class and unused(class, claimed, other) then name = other; break end
                 end
-                assert(name, "the game has no unused item left")
-                taken[name], saved[entry.key], changed = true, name, true
+                assert(name, kind.missing)
+                taken[name], saved[kind][entry.key], changed[kind] = true, name, true
             end
             entry.slot = name
         end)
         if not ok then report(entry.key, reason) end
     end
     -- Without a saved choice, the next start could pick another asset for items already in a backpack.
-    if changed then slots.save(saved) end
+    for kind in pairs(changed) do kind.slots.save(saved[kind]) end
     for _, entry in ipairs(entries) do
         if entry.slot then
             local ok, reason = pcall(function()
@@ -92,9 +123,10 @@ return function(api, game, manager, report)
                 api.items._claim(claimed)
                 local class = classes[entry.slot]
                 -- An item without its icon still works, and players may already carry it.
-                local icon, why = parts.icon(manager, slots.mods, entry.item)
+                local icon, why = parts.icon(manager, kinds.item.slots.mods, entry.item)
                 report(entry.key .. " icon", why)
                 write(class:GetCDO(), entry.item, entry.donor, icon)
+                if entry.kind == kinds.food then writeFood(class:GetCDO(), entry.item, entry.donor) end
                 manager:AddLoadedAsset(class, "TrollheimAPI")
                 class:GetCDO().bIsEnabled = true
                 placed[entry.key] = class

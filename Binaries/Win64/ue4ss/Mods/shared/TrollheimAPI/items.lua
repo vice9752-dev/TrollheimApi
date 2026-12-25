@@ -2,7 +2,8 @@ local wire = require("TrollheimAPI.multiplayer_wire")
 local json = require("TrollheimAPI.world_json")
 local items = {}
 local storage = "TrollheimAPI/1/items/"
-local maxItems, maxNumber = 28, 999
+-- 28 unused materials and tools, and 5 unused foods
+local maxItems, maxNumber, maxEffect = 33, 999, 7
 
 -- Shared variables stay strings for their lifetime. An empty string retires a slot.
 local function put(key, value) ModRef:SetSharedVariable(storage .. key, value) end
@@ -28,12 +29,22 @@ end
 ---@field name string
 ---@field description? string
 ---@field flavor? string Shown in italics below the description.
----@field like string Game material to copy the look and size from, such as "Item_TwinedRope".
----@field icon? string PNG in your mod folder, such as "icons/bundle.png". Defaults to the copied material's icon.
----@field weight? integer Defaults to the copied material's.
----@field stack? integer Defaults to the copied material's.
+---@field like string Game material, food or tool to copy, such as "Item_TwinedRope".
+---@field icon? string PNG in your mod folder, such as "icons/bundle.png". Defaults to the copied item's icon.
+---@field weight? integer Defaults to the copied item's.
+---@field stack? integer Defaults to the copied item's.
+---@field food? TrollheimFood Only when like is a food. Defaults to the copied food's effects.
 
-local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true, weight=true, stack=true}
+---@class TrollheimFood Strength of each effect from 0 (none) to 7 (strongest).
+---@field hunger? integer
+---@field nourished? integer
+---@field warmth? integer
+---@field cold? integer
+---@field burn? integer
+---@field trauma? integer
+
+local fields = {mod=true, id=true, name=true, description=true, flavor=true, like=true, icon=true, weight=true, stack=true, food=true}
+local effects = {hunger=true, nourished=true, warmth=true, cold=true, burn=true, trauma=true}
 local function number(value, least)
     return value == nil or math.type(value) == "integer" and value >= least and value <= maxNumber
 end
@@ -47,7 +58,16 @@ local function iconPath(value)
     return true
 end
 
--- Add a material. Recipes refer to it as "mod/id". Adding the same mod and ID again replaces it.
+local function food(value)
+    if value == nil then return true end
+    if type(value) ~= "table" or not next(value) then return false end
+    for name, level in pairs(value) do
+        if not effects[name] or math.type(level) ~= "integer" or level < 0 or level > maxEffect then return false end
+    end
+    return true
+end
+
+-- Add a material, food or tool. Recipes refer to it as "mod/id". Adding the same mod and ID again replaces it.
 ---@param item TrollheimItem
 ---@return fun() remove
 function items.add(item)
@@ -64,13 +84,14 @@ function items.add(item)
     assert(item.icon == nil or iconPath(item.icon), "expected icon as a PNG in your mod folder, such as icons/bundle.png")
     assert(number(item.weight, 0), "expected a weight from 0 to " .. maxNumber)
     assert(number(item.stack, 1), "expected a stack from 1 to " .. maxNumber)
+    assert(food(item.food), "expected food effects from 0 to " .. maxEffect .. ", such as {hunger=4}")
     local key = (item.mod .. "/" .. item.id):lower()
     local list, known = keys(), false
     for _, other in ipairs(list) do known = known or other == key end
     assert(known or #list < maxItems, "too many custom items")
     local serial = bump()
     put("item/" .. key, json.encode({mod=item.mod, id=item.id, name=item.name, description=item.description,
-        flavor=item.flavor, like=item.like, icon=item.icon, weight=item.weight, stack=item.stack, serial=serial}))
+        flavor=item.flavor, like=item.like, icon=item.icon, weight=item.weight, stack=item.stack, food=item.food, serial=serial}))
     if not known then list[#list+1] = key; put("index", table.concat(list, " ")) end
     return function()
         local current = get("item/" .. key)

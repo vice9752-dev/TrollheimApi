@@ -34,6 +34,19 @@ Item::Item(const Definition& value) {
     if (!value.icon.empty()) item += ",icon=" + literal(value.icon);
     if (value.weight) item += ",weight=" + std::to_string(*value.weight);
     if (value.stack) item += ",stack=" + std::to_string(*value.stack);
+    std::string food;
+    const auto effect = [&](const char* name, const std::optional<int>& level) {
+        if (!level) return;
+        if (*level < 0 || *level > 7) throw std::invalid_argument("Expected food effects from 0 to 7");
+        food += (food.empty() ? "" : ",") + std::string(name) + "=" + std::to_string(*level);
+    };
+    effect("hunger", value.food.hunger);
+    effect("nourished", value.food.nourished);
+    effect("warmth", value.food.warmth);
+    effect("cold", value.food.cold);
+    effect("burn", value.food.burn);
+    effect("trauma", value.food.trauma);
+    if (!food.empty()) item += ",food={" + food + "}";
     item += "}";
     // The runtime script reads the pending list if it has not started yet.
     script_ = "if TrollheimAddItemV1 then TrollheimAddItemV1(" + item

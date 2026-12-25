@@ -6,7 +6,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MODS = "Binaries/Win64/ue4ss/Mods"
-EXAMPLES = ("GnomeDyes", "CampRecipes", "CampItems", "CampFurniture")
+EXAMPLES = ("GnomeDyes", "CampRecipes", "CampItems", "CampGear", "CampFurniture")
 
 
 def files():
