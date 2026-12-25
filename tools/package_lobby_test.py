@@ -1,4 +1,5 @@
 """Package the runtime, the content examples and LobbyTest for the guest in a two-player test."""
+import argparse
 import hashlib
 from pathlib import Path
 import zipfile
@@ -26,7 +27,9 @@ def files():
 
 if __name__ == "__main__":
     published = {line.split()[0] for line in (ROOT / "SHA256SUMS").read_text(encoding="utf-8").splitlines() if line}
-    target = ROOT / "dist/Trollheim-Lobby-Test-Guest.zip"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--round", type=int, default=1, help="number for the ZIP name, so testers don't mix them up")
+    target = ROOT / f"dist/Trollheim-Lobby-Test-Guest-{parser.parse_args().round}.zip"
     target.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, path in files():
