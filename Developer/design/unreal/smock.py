@@ -29,7 +29,6 @@ SIZE = 1024
 # Rope and trim share two strips at the bottom of the picture. The rest has the area above them.
 ROPE_STRIP, TRIM_STRIP, ABOVE, REPEAT = (0.004, 0.044), (0.056, 0.124), 0.14, 16
 MAIN, TRIM, ROPE, CAP, DOT = 0.0, 0.25, 0.5, 0.75, 1.0
-LEGS = 0.5  # How much the skirt follows the legs. The hips move the rest.
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 for setting in ("use_stamp", "use_stamp_filename", "use_stamp_date", "use_stamp_time"):
@@ -417,19 +416,17 @@ def shares(thing):
     # The belt stays on the hips and the collar on the neck. The legs and shoulders take over gradually.
     height = places[:, 2]
     for side in "lr":
-        for limb, stays, share in (("thigh", "Pelvis", np.clip((49 - height) / 14, 0, 1)),
+        for limb, stays, share in (("thigh", "Pelvis", np.clip((49 - height) / 6, 0, 1)),
                                    ("clavicle", "spine_05", np.clip((81 - height) / 7, 0, 1))):
             limb = names.index(f"{limb}_{side}")
             moved = amount[:, limb] * (1 - share)
             amount[:, limb] -= moved
             amount[:, names.index(stays)] += moved
-    # The middle of the skirt follows both legs, and all of it follows the hips a little. The gnome stands with its
-    # feet turned out, which would squeeze the front of the hem into one tight fold.
+    # The skirt lifts with the thighs, or they come through its front when the gnome runs. Its middle follows both.
     left, right = names.index("thigh_l"), names.index("thigh_r")
-    both, turn = amount[:, left] + amount[:, right], np.clip(places[:, 0] / 26 + 0.5, 0, 1)
+    both, turn = amount[:, left] + amount[:, right], np.clip(places[:, 0] / 18 + 0.5, 0, 1)
     turn = turn * turn * (3 - 2 * turn)
-    amount[:, left], amount[:, right] = both * turn * LEGS, both * (1 - turn) * LEGS
-    amount[:, names.index("Pelvis")] += both * (1 - LEGS)
+    amount[:, left], amount[:, right] = both * turn, both * (1 - turn)
     free = np.zeros((len(places), len(NAMES)))
     free[:, [NAMES.index(name) for name in names]] = amount
     names, amount = NAMES, free
@@ -728,8 +725,8 @@ def line(thing, amount):
 
 
 def undershirt(thing, amount, lift=0.4):
-    """Adds a thin layer of the same wool right on the skin. A wide smock can't clear the armpits in every movement,
-    so where the body does come through, this shows instead of skin. Returns how much each point follows each bone."""
+    """Adds a thin layer of the same wool right on the skin. A wide smock can't clear the armpits and thighs in every
+    movement, so where the body does come through, this shows instead of skin. Returns how much each point follows each bone."""
     corners = [corner for corner, whole in zip(skin["triangles"], skin["whole"]) if whole]
     bm = bmesh.new()
     verts = [bm.verts.new(point) for point in skin["points"]]
@@ -752,7 +749,7 @@ def undershirt(thing, amount, lift=0.4):
     for vert in mesh.vertices:
         spot, _, _, away = tree.find_nearest(vert.co)
         places.append(spot + vert.normal * lift)
-        keep.append(away < 1 and 47 < spot.z < 75 and abs(spot.x) < 21)
+        keep.append(away < 1 and 33.5 < spot.z < 75 and abs(spot.x) < 21)
     bm = bmesh.new()
     bm.from_mesh(thing.data)
     layer, uv = bm.faces.layers.float["part"], bm.loops.layers.uv.active
