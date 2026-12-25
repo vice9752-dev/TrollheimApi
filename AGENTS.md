@@ -12,11 +12,11 @@ Use these levels, and never raise one without the evidence it names: **Planned**
 | --- | --- | --- |
 | Gnome colors (`api.cosmetics`) | Verified in singleplayer, including after a restart | A guest's view of the host's colors, rejoining. The host saw the guest's |
 | Recipes for existing items (`api.recipes`) | Verified in singleplayer: made by hand, one and two ingredients | Other stations, three or more ingredients, `unlock = "ingredients"`, multiplayer |
-| Multiplayer mod checks (`api.multiplayer`) | Verified with two players: the guest's list of missing, different and extra mods, Stay, Leave and the notice when rejoining | The shorter notice, the notice after creating a gnome, and matching mods giving no notice |
-| New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart | Two mods competing for a slot in the game, multiplayer |
-| Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack | The crafting screen, multiplayer |
+| Multiplayer mod checks (`api.multiplayer`) | Verified with two players: the guest's list of missing, different and extra mods, Stay, Leave, the notice, and no notice when the mods match | The notice after creating a gnome, more than two players |
+| New materials (`api.items`) | Verified in singleplayer: crafted, used as an ingredient and kept after a restart. With two players: a guest picked up one the host dropped | Two mods competing for a slot in the game |
+| Item icons (`icon` in `api.items`) | Verified in singleplayer: a PNG from a mod folder shows in the backpack. A guest sees it too | The crafting screen |
 | New tools, clothes and food | Planned | |
-| New furniture (`api.buildings`) | Verified in singleplayer: listed in the building menu with its own icon, text and cost, placed and saved. With `tools/BuildingProbe`, which uses the same method, a table was kept after a full restart and removing one gave the leaves back | A full restart after placing one through the API, the Pantry and ZiplinePole slots, multiplayer |
+| New furniture (`api.buildings`) | Verified in singleplayer: listed in the building menu with its own icon, text and cost, placed and saved. With two players: the host's tables were still there after both rejoined. With `tools/BuildingProbe`, which uses the same method, a table was kept after a full restart and removing one gave the leaves back | A full restart after placing one through the API, the Pantry and ZiplinePole slots, a guest placing and removing one |
 | Walls, seats, stations and other buildings | Planned | |
 | New hat and clothing shapes | Planned | |
 
