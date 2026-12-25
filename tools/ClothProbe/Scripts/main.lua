@@ -107,6 +107,33 @@ local function wear(wearer, body)
     log("  wearing %s with %s from %s, %d bones", short(part:GetSkeletalMeshAsset()), short(paint), tostring(from), part:GetNumBones())
 end
 
+-- LoadAsset only finds what is on the game's own list of assets, and added files are not on it. These calls
+-- go by the exact name.
+local WAYS = {
+    {"by name", function()
+        local package, name = TUNIC:match("^(.*)%.(.*)$")
+        return find("/Script/AssetRegistry.Default__AssetRegistryHelpers"):GetAsset({PackageName=FName(package), AssetName=FName(name)})
+    end},
+    {"by path", function()
+        local kismet = find("/Script/Engine.Default__KismetSystemLibrary")
+        return kismet:LoadAsset_Blocking(kismet:Conv_SoftObjPathToSoftObjRef(kismet:MakeSoftObjectPath(TUNIC)))
+    end},
+}
+local function load()
+    for _, way in ipairs(WAYS) do
+        if live(tunic) then return end
+        risky("loading the tunic " .. way[1], function()
+            local loaded = live(way[2]()) or live(StaticFindObject(TUNIC))
+            if not loaded then return log("  loading %s found nothing", way[1]) end
+            assert(live(FindFirstOf("VallhundAssetManager"))):AddLoadedAsset(loaded, "ClothProbe")
+            tunic = loaded
+            local box = tunic:GetBounds()
+            log("loaded %s: %s, middle %.1f %.1f %.1f, half size %.1f %.1f %.1f", way[1], tunic:GetFullName(), box.Origin.X, box.Origin.Y,
+                box.Origin.Z, box.BoxExtent.X, box.BoxExtent.Y, box.BoxExtent.Z)
+        end)
+    end
+end
+
 local measured
 local function press()
     if live(shown) then
@@ -116,7 +143,8 @@ local function press()
     end
     log("F6")
     local wearer, body = player()
-    if tunic then risky("wearing the tunic", wear, wearer, body) else log("  the tunic was not loaded") end
+    if not live(tunic) then load() end
+    if live(tunic) then risky("wearing the tunic", wear, wearer, body) else log("  the tunic was not loaded") end
     if not measured then measured = true; risky("measuring the rest pose", measure, body) end
     log("F6: done")
 end
@@ -125,12 +153,4 @@ write("cloth-probe.txt", "w", "")
 log("started")
 RegisterKeyBind(Key.F6, function() ExecuteInGameThread(function() guarded("F6", press) end) end)
 -- Load it early, so a crash happens in the main menu and not in a world.
-ExecuteInGameThreadWithDelay(8000, function()
-    risky("loading the tunic", function()
-        tunic = find(TUNIC)
-        assert(live(FindFirstOf("VallhundAssetManager"))):AddLoadedAsset(tunic, "ClothProbe")
-        local box = tunic:GetBounds()
-        log("loaded %s, middle %.1f %.1f %.1f, half size %.1f %.1f %.1f", tunic:GetFullName(), box.Origin.X, box.Origin.Y, box.Origin.Z,
-            box.BoxExtent.X, box.BoxExtent.Y, box.BoxExtent.Z)
-    end)
-end)
+ExecuteInGameThreadWithDelay(8000, function() guarded("loading", load) end)
