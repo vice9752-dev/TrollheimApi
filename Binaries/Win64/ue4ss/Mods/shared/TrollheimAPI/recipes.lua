@@ -2,7 +2,7 @@ local wire = require("TrollheimAPI.multiplayer_wire")
 local json = require("TrollheimAPI.world_json")
 local recipes = {}
 local storage = "TrollheimAPI/1/recipes/"
-local maxRecipes, maxInputs, maxAmount = 31, 5, 999
+local maxRecipes, maxInputs, maxAmount = 300, 5, 999
 
 -- Shared variables stay strings for their lifetime. An empty string retires a slot.
 local function put(key, value) ModRef:SetSharedVariable(storage .. key, value) end

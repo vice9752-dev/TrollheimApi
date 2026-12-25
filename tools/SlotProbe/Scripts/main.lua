@@ -1,18 +1,18 @@
 -- Tests the new places that Developer/design/unreal/slots adds to the game's own list of assets. It logs
 -- which ones the game lists, then fills one of each kind: a bundle, a snack, a table and a wall, each made
 -- with a new recipe from two Ground Elder Leaves. They are saved under their new names, which nothing in
--- the game knows once the files are gone. Use a test world. F7 reports again.
+-- the game knows once the files are gone. The runtime never gives these places to a mod. Use a test world. F7 reports again.
 local api = require("TrollheimAPI")
 local parts = require("TrollheimAPI.asset_parts")
 local gameItem = require("TrollheimAPI.game_items")
 local folder = debug.getinfo(1, "S").source:sub(2):gsub("\\", "/"):match("^(.*)/Scripts/[^/]+$")
 local ITEM, BUILDING = "/Game/Data/Item/TrollheimApi/", "/Game/Data/Construction/TrollheimApi/"
 local KINDS = {
-    {name="Item_Mod", count=100, type="InventoryItemDefinition", folder=ITEM, class="OL_InventoryItemDefinition"},
-    {name="Item_ModFood", count=40, type="InventoryItemDefinition", folder=ITEM, class="ConsumableItemDefinition"},
-    {name="Tile_ModProp", count=60, type="PlaceableProp", folder=BUILDING, class="PlaceablePropDefinition"},
-    {name="Tile_ModTile", count=40, type="ConstructionTile", folder=BUILDING, class="TileDefinition"},
-    {name="Recipe_Mod", count=100, type="CraftingRecipe"}
+    {name="Item_Mod", count=400, type="InventoryItemDefinition", folder=ITEM, class="OL_InventoryItemDefinition"},
+    {name="Item_ModFood", count=100, type="InventoryItemDefinition", folder=ITEM, class="ConsumableItemDefinition"},
+    {name="Tile_ModProp", count=200, type="PlaceableProp", folder=BUILDING, class="PlaceablePropDefinition"},
+    {name="Tile_ModTile", count=100, type="ConstructionTile", folder=BUILDING, class="TileDefinition"},
+    {name="Recipe_Mod", count=300, type="CraftingRecipe"}
 }
 local FOOD = {"HungerBuff", "NourishedBuff", "WarmthBuff", "ColdBuff", "BurnBuff", "TraumaBuff", "Tier",
     "TierAdjustment", "ConsumeDuration", "ConsumeDurationAdjustment", "UseManualConsumeDuration", "LevelMultiplier",

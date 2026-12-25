@@ -1,4 +1,5 @@
--- Food settings belong to the class of a game item, so custom foods can only take over unused foods.
+-- Food settings belong to the class of a game item, so custom foods can only take over foods: a new
+-- place, or an unused one of the game.
 local names, paths = {}, {}
 local function add(folder, list)
     for _, short in ipairs(list) do
@@ -11,4 +12,5 @@ end
 add("Boiled", {"BlackberryJam", "BlueberryJam", "FirconeJam", "ForestJam"})
 add("Brews/Unique", {"LurasMoonAle"})
 
-return require("TrollheimAPI.slot_file")("food-slots.txt", names, paths)
+return require("TrollheimAPI.slot_file")("food-slots.txt", names, paths,
+    {food=require("TrollheimAPI.new_places").foods})

@@ -87,7 +87,7 @@ function StaticConstructObject(class, _, name, _, _, _, _, template)
 end
 local function item(path, name, options)
     options = options or {}
-    local list = {part("OL_InventoryFragment_WidgetAppearance", {Icon="game icon"}),
+    local list = options.blank and {} or {part("OL_InventoryFragment_WidgetAppearance", {Icon="game icon"}),
         part("OL_ItemFragment_InventoryData", {ItemWeight=3, MaxStackSize=30, ItemSize=options.size or {X=2, Y=1}})}
     if options.extra then list[3] = part(options.extra, options.fields) end
     if options.world then list[4] = part("OL_InventoryFragment_WorldSettings", {Mesh="game model", OverrideMaterial="game paint"}) end
@@ -168,9 +168,9 @@ recipes.add(recipe("Unpack", "Item_Leaf", {["Camp/Bundle"]=1}))
 
 -- The game
 local slots = require("TrollheimAPI.item_slots")
-assert(#slots.names == 28 and slots.path:find("TrollheimRuntime/item%-slots%.txt$"))
+assert(#slots.old == 28 and #slots.names == 28 + 399 and slots.path:find("TrollheimRuntime/item%-slots%.txt$"))
 local foodSlots = require("TrollheimAPI.food_slots")
-assert(#foodSlots.names == 5 and foodSlots.path:find("TrollheimRuntime/food%-slots%.txt$"))
+assert(#foodSlots.old == 5 and #foodSlots.names == 5 + 99 and foodSlots.path:find("TrollheimRuntime/food%-slots%.txt$"))
 local ghosts, consumable = {}, object(nil, "ConsumableItemDefinition")
 local numbers = {"HungerBuff", "NourishedBuff", "WarmthBuff", "ColdBuff", "BurnBuff", "TraumaBuff", "Tier",
     "TierAdjustment", "ConsumeDuration", "ConsumeDurationAdjustment", "LevelMultiplier"}
@@ -183,10 +183,10 @@ local function edible(class, value)
     return class
 end
 local function loadSlots()
-    for _, name in ipairs(slots.names) do
+    for _, name in ipairs(slots.old) do
         ghosts[name] = item(slots.paths[name] .. "_C", name, {off=true, title="DEPRECATED " .. name})
     end
-    for _, name in ipairs(foodSlots.names) do
+    for _, name in ipairs(foodSlots.old) do
         ghosts[name] = edible(item(foodSlots.paths[name] .. "_C", name, {off=true, title="DEPRECATED " .. name, parent=consumable}), 0)
     end
 end
@@ -286,7 +286,7 @@ assert(look(bundle) == "game icon", "kept a removed icon")
 -- An item keeps its slot when other mods come and go, even one that would have taken it.
 local rival
 for i = 1, 5000 do
-    if slots.order("a/r" .. i)[1] == slot then rival = "r" .. i; break end
+    if slots.order("a/r" .. i, "item", false)[1] == slot then rival = "r" .. i; break end
 end
 local removeRival = items.add({mod="A", id=rival, name="Rival", like="Item_Rope"})
 tick()
@@ -505,7 +505,7 @@ assert(leftover(slot).bIsEnabled and leftover(slot).DisplayName:ToString() == "L
     and leftover(slot).Description:ToString() == "camp/bundle" and data(ghosts[slot]).MaxStackSize == 999
     and size(ghosts[slot]) == "2x1", table.concat(printed))
 local free = 0
-for _, name in ipairs(slots.names) do
+for _, name in ipairs(slots.old) do
     if not files[slots.path]:find(name .. " ", 1, true) then
         free = free + 1
         assert(not leftover(name).bIsEnabled, "switched on an item nobody saved")
@@ -561,5 +561,46 @@ ghosts[slot] = item(slots.paths[slot] .. "_C", slot, {title="Real Item"})
 stop = session(api); tick()
 assert(find("Camp Bundle") ~= slot and ghosts[slot]:GetCDO().DisplayName:ToString() == "Real Item")
 assert(logged("uses " .. slot .. " again"))
+assert(logged("item places: the new places are missing"))
+
+-- With the new places installed, what is saved stays and only new things take them.
+local kept = find("Camp Bundle")
+local function install()
+    for _, pool in ipairs({slots, foodSlots}) do
+        for name in pairs(pool.fresh) do
+            ghosts[name] = item(pool.paths[name] .. "_C", name, {off=true, title="", blank=true, parent=pool == foodSlots and consumable or nil})
+            if pool == foodSlots then edible(ghosts[name], 0) end
+        end
+    end
+end
+install(); printed = {}
+local removeNew = items.add(base({id="New", name="New", like="Item_Sword"}))
+local removeMeal = items.add(base({id="Meal", name="Meal", like="Item_Food", food={hunger=5}}))
+tick()
+local place, plate = assert(find("New"), table.concat(printed)), assert(find("Meal"), table.concat(printed))
+assert(find("Camp Bundle") == kept and not slots.fresh[kept], "installing the new places moved an item")
+assert(place == slots.order("camp/new", "item", true)[1] and slots.fresh[place] and not logged("missing"))
+assert(plate == foodSlots.order("camp/meal", "food", true)[1] and foodSlots.fresh[plate])
+assert(#ghosts[place]:GetCDO().Fragments.list == 3 and ghosts[plate]:GetCDO().HungerBuff == 5)
+assert(files[slots.path]:find("camp/new " .. place .. " 2x1", 1, true))
+local function restart(installed)
+    stop(); values["TrollheimAPI/1/items/claimed"], values["TrollheimAPI/1/recipes/claimed"] = "", ""
+    for name in pairs(ghosts) do paths[(slots.paths[name] or foodSlots.paths[name]) .. "_C"], ghosts[name] = nil, nil end
+    loadSlots()
+    if installed then install() end
+    printed = {}
+    stop = session(api); tick()
+end
+restart(true)
+assert(find("New") == place and find("Meal") == plate, "a restart moved an item out of its new place")
+-- Without their mods they become leftovers, because an empty place has no size.
+removeNew(); removeMeal(); restart(true)
+assert(leftover(place).DisplayName:ToString() == "Leftover Item" and leftover(plate).DisplayName:ToString() == "Leftover Item")
+assert(leftover(place).bIsEnabled and #leftover(place).Fragments.list > 0)
+-- If the files go missing, a saved item waits for them instead of moving.
+items.add(base({id="New", name="New", like="Item_Sword"})); restart(false)
+assert(not find("New") and logged("cannot load " .. place) and files[slots.path]:find("camp/new " .. place, 1, true))
+restart(true)
+assert(find("New") == place)
 stop()
 print, io.open = realPrint, realOpen

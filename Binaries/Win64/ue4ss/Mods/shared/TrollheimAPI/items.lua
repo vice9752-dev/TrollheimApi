@@ -4,7 +4,7 @@ local modFile = require("TrollheimAPI.mod_file")
 local items = {}
 local storage = "TrollheimAPI/1/items/"
 -- 28 unused materials and tools, and 5 unused foods
-local maxItems, maxNumber, maxEffect = 33, 999, 7
+local maxItems, maxNumber, maxEffect = 500, 999, 7
 
 -- Shared variables stay strings for their lifetime. An empty string retires a slot.
 local function put(key, value) ModRef:SetSharedVariable(storage .. key, value) end

@@ -129,6 +129,15 @@ function multiplayer.issues()
     return json.decode(body), get("accepted") == body
 end
 
+-- The runtime keeps a code for the places its custom content took. Saves refer to those, so two PCs with
+-- the same mods can still show each other's items as something else.
+local code
+---@param value? string|false False when there is no custom content.
+function multiplayer._places(value)
+    if value ~= nil then code = value or nil end
+    return code
+end
+
 function multiplayer.stay()
     local body = get("issues")
     if body then put("accepted", body) end

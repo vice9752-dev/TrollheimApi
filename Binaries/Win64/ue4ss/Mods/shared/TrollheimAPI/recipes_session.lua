@@ -1,11 +1,14 @@
 -- One instance runs in TrollheimRuntime. The game crafts by asset ID and Lua cannot add IDs, so each
--- custom recipe takes over a game recipe that the developers marked as deprecated and disabled.
+-- custom recipe takes over a game recipe that the developers marked as deprecated and disabled. When those
+-- run out, the rest take new places.
 local core = require("TrollheimAPI.core")
 local diag = require("TrollheimAPI.diagnostics")
 local gameItem = require("TrollheimAPI.game_items")
 local items = require("TrollheimAPI.items_session")
 local hats = require("TrollheimAPI.hats_session")
 local placeBuildings = require("TrollheimAPI.buildings_session")
+local buildingSlots = require("TrollheimAPI.building_slots")
+local places = require("TrollheimAPI.new_places")
 local live = core.live
 local unlocks = {start=0, ingredients=1}
 
@@ -26,7 +29,7 @@ local function gameRecipes()
 end
 
 local function read(list, claimed)
-    local game = {recipes={}, items={}, active={}, pool={}, bySize={}}
+    local game = {recipes={}, items={}, active={}, pool={}, fresh={}, bySize={}}
     for _, recipe in ipairs(list) do
         local name = short(recipe)
         game.recipes[name] = recipe
@@ -35,8 +38,9 @@ local function read(list, claimed)
         if recipe.Enabled and not claimed[name] and live(recipe.OutPutItem) then
             game.active[itemName(recipe.OutPutItem)] = true
         end
-        -- A rewritten recipe no longer describes the game's own data.
-        if not deprecated then
+        local new = name:find("^Recipe_Mod%d%d%d$") ~= nil
+        -- A rewritten recipe no longer describes the game's own data, and a new place never did.
+        if not deprecated and not new then
             local output = live(recipe.OutPutItem)
             if output then game.items[itemName(output)] = output end
             recipe.InputItems:ForEach(function(_, value)
@@ -50,24 +54,26 @@ local function read(list, claimed)
         end
     end
     table.sort(game.pool)
+    for _, name in ipairs(places.recipes.names) do
+        if game.recipes[name] then game.fresh[#game.fresh+1] = name end
+    end
     return game
 end
 
 -- Saves and other players refer to the slot. The same set of mods must always get the same slots.
-local function assign(list, pool)
+local function assign(list, pool, fresh)
     local sorted, result, used = {}, {}, {}
     for _, recipe in ipairs(list) do
         sorted[#sorted+1] = {key=(recipe.mod .. "/" .. recipe.id):lower(), recipe=recipe}
     end
     table.sort(sorted, function(a, b) return a.key < b.key end)
     for index, entry in ipairs(sorted) do
-        if index <= #pool then
-            local hash = 0
-            for i = 1, #entry.key do hash = (hash * 31 + entry.key:byte(i)) % 2147483647 end
-            local at = hash % #pool + 1
-            while used[at] do at = at % #pool + 1 end
-            used[at] = true
-            entry.slot = pool[at]
+        local names = index <= #pool and pool or fresh
+        if index <= #pool + #fresh then
+            local at = places.hash(entry.key) % #names + 1
+            while used[names[at]] do at = at % #names + 1 end
+            used[names[at]] = true
+            entry.slot = names[at]
         end
         result[#result+1] = entry
     end
@@ -152,7 +158,7 @@ return function(api)
             report("building " .. key .. " ID", both and "an item has the same mod and ID" or nil)
             if both then buildings[key] = nil end
         end
-        local entries, ready = assign(recipes.list(), game.pool), 0
+        local entries, ready = assign(recipes.list(), game.pool, game.fresh), 0
         for name in pairs(claimed) do
             if game.recipes[name] then game.recipes[name].Enabled = false end
         end
@@ -168,6 +174,7 @@ return function(api)
                 manager:AddLoadedAsset(slot, "TrollheimAPI")
                 slot.Enabled = true
             end)
+            entry.ready = ok
             if ok then ready = ready + 1; report(entry.key, nil)
             else report(entry.key, reason) end
         end
@@ -186,6 +193,15 @@ return function(api)
                 end
             end
         end
+        if api.multiplayer then
+            local lines = {}
+            for _, placed in ipairs({custom, buildings}) do
+                for key, class in pairs(placed) do lines[#lines+1] = key .. "=" .. itemName(class) end
+            end
+            for _, entry in ipairs(entries) do if entry.ready then lines[#lines+1] = entry.key .. ">" .. entry.slot end end
+            table.sort(lines)
+            api.multiplayer._places(#lines > 0 and ("%08x"):format(places.hash(table.concat(lines, "\n"))) or false)
+        end
         revision, sample = current, core.weakObject(list[1])
         samplePath = list[1]:GetFullName():match("%s(.+)$")
         local function count(list) local total = 0; for _ in pairs(list) do total = total + 1 end; return total end
@@ -197,7 +213,7 @@ return function(api)
         local current = table.concat(serials, "/")
         if stopped then return end
         if current == "//" then
-            if remembers == nil then remembers = items.remembers() end
+            if remembers == nil then remembers = items.remembers() or buildingSlots.remembers(true) end
             if not remembers then return end
         end
         if current == revision then

@@ -14,6 +14,9 @@ def files():
     for path in sorted(mods.rglob("*")):
         if path.suffix in {".lua", ".dll"} or path.name == "enabled.txt":
             yield f"{MODS}/{path.relative_to(mods).as_posix()}", path
+    for folder in ("Content/Paks/~mods", "Mods/TrollheimApi"):
+        for path in sorted((ROOT / folder).iterdir()):
+            yield f"{folder}/{path.name}", path
     for name in EXAMPLES:
         folder = ROOT / "Developer/examples" / name
         for path in sorted(p for p in folder.rglob("*") if p.is_file()):

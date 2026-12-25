@@ -4,7 +4,7 @@
 2. In Steam, right-click Trollheim and choose **Manage > Browse local files**.
 3. Open the inner `TrollheimGnomes` folder, where you see `Binaries` and `Content`.
 4. Extract the UE4SS ZIP here if you have not already installed it. The inner game folder should now contain `Binaries/Win64/dwmapi.dll` and `Binaries/Win64/ue4ss/UE4SS.dll`.
-5. Extract the **TrollheimApi Runtime** ZIP into the same inner game folder and merge the `Binaries` folders. If you're using the Developer Kit, copy its `Binaries` folder here instead.
+5. Extract the **TrollheimApi Runtime** ZIP into the same inner game folder and merge the `Binaries` and `Content` folders. If you're using the Developer Kit, copy its `Binaries`, `Content` and `Mods` folders here instead.
 
 Under `Binaries/Win64/ue4ss/Mods`, check for these files after extraction.
 
@@ -19,6 +19,15 @@ Under `Binaries/Win64/ue4ss/Mods`, check for these files after extraction.
 The runtime adds these three folders under `Binaries/Win64/ue4ss/Mods`. UE4SS and any other mods you installed can add more folders here.
 
 ![File Explorer showing shared, TrollheimModSettings and TrollheimRuntime in Mods](images/installed-folders.png)
+
+The runtime also adds these files to the inner game folder. They give custom items, buildings and recipes their places in the game. Install or remove them together.
+
+| Folder | Files |
+| --- | --- |
+| `Content/Paks/~mods` | `TrollheimSlots.pak`, `TrollheimSlots.ucas`, `TrollheimSlots.utoc` |
+| `Mods/TrollheimApi` | `TrollheimApi.uplugin` |
+
+Without them only a few custom items and buildings fit, and the log says `the new places are missing`.
 
 ## Verify a DLL
 
@@ -38,11 +47,11 @@ With an XInput controller, press **View** (Back on Xbox 360) while Settings is o
 
 If the tab is missing, check that TrollheimModSettings is enabled. Look in `Binaries/Win64/ue4ss/UE4SS.log` for `TrollheimModSettings` and any startup errors. If you see `module 'TrollheimAPI' not found`, check that you extracted the runtime into the inner `TrollheimGnomes` folder.
 
-To update, close the game and extract the new ZIP over the old files. Keep the `item-slots.txt`, `food-slots.txt` and `building-slots.txt` files in `Mods/TrollheimRuntime`. The runtime writes them when a mod adds items or buildings, and your saves depend on them. If you delete them, items in a backpack can turn into other items.
+To update, close the game and extract the new ZIP over the old files. Keep the `item-slots.txt`, `food-slots.txt` and `building-slots.txt` files in `Mods/TrollheimRuntime`. The runtime writes them when a mod adds items or buildings, and your saves depend on them. If you delete them, items in a backpack can turn into other items. Version 1.1.0 and older can't read these files once a mod uses a new place, so back them up before you go back to one.
 
 Before you uninstall, get rid of custom items in your backpack and chests, and remove custom buildings. Without the runtime they turn into unfinished game items and buildings. Copy the three slot files to a safe place if you may come back to the same world.
 
-To uninstall, close the game and remove `Mods/TrollheimRuntime`, `Mods/TrollheimModSettings` and `Mods/shared/TrollheimAPI` from the UE4SS folder. Mods that require the API also need to be removed or disabled. Each mod keeps its own saved settings in its mod folder.
+To uninstall, close the game and remove `Mods/TrollheimRuntime`, `Mods/TrollheimModSettings` and `Mods/shared/TrollheimAPI` from the UE4SS folder. Also remove the `Mods/TrollheimApi` folder and the three `TrollheimSlots` files from the inner game folder. Mods that require the API also need to be removed or disabled. Each mod keeps its own saved settings in its mod folder.
 
 ### Steam library paths with non-ASCII characters
 

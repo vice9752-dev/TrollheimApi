@@ -59,13 +59,13 @@ table.attach(name, main);
 
 ## Limits, saves and multiplayer
 
-Saves store a building as the ID of a game asset, and mods can't add IDs. Each custom building takes over a game building that players can no longer make. Few are safe to reuse, so **all mods together can add three pieces of furniture, seats or stations, and up to six walls or floors**. The CampFurniture example fills all three furniture places, so remove it before you test your own. Each one also uses one of the 31 shared [recipes](custom-recipes.md#limits-saves-and-multiplayer).
+Saves store a building as the ID of a game asset, and mods can't add IDs. The runtime brings blank buildings for this, and each custom building takes over one. **All mods together can add about 200 pieces of furniture, seats and stations, and about 100 walls and floors.** If the runtime's `Content` and `Mods` folders are missing, only three pieces of furniture and six walls or floors of the game are free. Each building also uses one of the shared [recipes](custom-recipes.md#limits-saves-and-multiplayer).
 
 The runtime writes each choice to `Mods/TrollheimRuntime/building-slots.txt`, and a building keeps its asset from then on, even while its mod is uninstalled. **Keep this file when you update or reinstall the runtime.** Without it, placed buildings could turn into other custom buildings.
 
 If the log says that no unused building is left, uninstalled mods may still hold some. Close the game and delete the line of a mod you no longer use. Do this only if none of its buildings stand in any of your worlds.
 
-When a player removes your mod, its placed buildings turn into the unused game building behind them. In our test, four custom walls became long wooden stairs. Ask players to remove your buildings first. Never rename `mod` or `id` after release.
+When a player removes your mod, its placed buildings become a plain table or wall named "Leftover Building". This is tested offline only. Buildings from TrollheimApi 1.1.0 or older turn into the unused game building behind them. In our test, four custom walls became long wooden stairs. Ask players to remove your buildings first. Never rename `mod` or `id` after release.
 
 Two PCs with different mods can give the same building different assets. With the same mods on both PCs, two players could place, see and remove them. [Flag your mod for multiplayer](multiplayer-mods.md) so guests are told when theirs differ.
 

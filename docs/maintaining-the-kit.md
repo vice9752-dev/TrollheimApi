@@ -6,6 +6,10 @@ Set the release version in [version.lua](../Binaries/Win64/ue4ss/Mods/shared/Tro
 
 The runtime ZIP carries checksums for its four helpers. The Developer Kit and repository manifest also cover the five compiled example mods. The [CMake project](../Developer/native/CMakeLists.txt) lists each target and its sources. A matching hash identifies the bytes shipped in that release. It does not verify how a binary was built.
 
+## Places for custom content
+
+`Content/Paks/~mods/TrollheimSlots.*` and `Mods/TrollheimApi` are made by the scripts in [Developer/design/unreal/slots](../Developer/design/unreal/slots/make_slots.py). Saves depend on their names and on how many there are, so never change the lists. After a game update, run `check_slots.py` from that folder. It compares the blanks with the game's own files.
+
 ## Run the API tests
 
 From the kit root, use Python 3.10 or newer to run the Lua 5.4, settings menu and reference checks.

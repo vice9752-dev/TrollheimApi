@@ -142,7 +142,7 @@ recipes.add(recipe())
 
 -- The game
 local slots = require("TrollheimAPI.building_slots")
-assert(#slots.names == 9 and slots.path:find("TrollheimRuntime/building%-slots%.txt$"))
+assert(#slots.old == 9 and #slots.names == 9 + 199 + 99 and slots.path:find("TrollheimRuntime/building%-slots%.txt$"))
 local ghosts = {}
 local function loadSlots()
     ghosts.Tile_BirdsNest = tile(slots.paths.Tile_BirdsNest .. "_C", "Tile_BirdsNest")
@@ -150,7 +150,7 @@ local function loadSlots()
         {actor="SmartObjectPropBase", extra={"SmartObjectDefinitionFragment"}})
     ghosts.Tile_ZiplinePole = tile(slots.paths.Tile_ZiplinePole .. "_C", "Tile_ZiplinePole", {off=true})
     for name, value in pairs(slots.kinds) do
-        if value == "TileDefinition" then
+        if value == "TileDefinition" and not slots.fresh[name] then
             ghosts[name] = tile(slots.paths[name] .. "_C", name, {parent=value, actor="SnapTile", variants={{TileDefinitions=array({})}}})
         end
     end
@@ -185,7 +185,7 @@ function library:GetPrimaryAssetObjectList(id, result)
     if id.Name:ToString() == "ConstructionTile" then
         -- The game can list classes or their defaults.
         result[1] = wall
-        for name, value in pairs(slots.kinds) do if value == "TileDefinition" then result[#result+1] = ghosts[name]:GetCDO() end end
+        for name, value in pairs(slots.kinds) do if value == "TileDefinition" and ghosts[name] then result[#result+1] = ghosts[name]:GetCDO() end end
         return
     end
     for i, value in ipairs(all) do result[i] = value end
@@ -362,7 +362,7 @@ importModel.load = loadModel
 buildings.add({mod="Other", id="B1", name="Other 1", like="Tile_Long"}); tick()
 
 -- Walls have slots of their own. One that the game's walls cycle to is skipped.
-local probe = slots.order("camp/wall")
+local probe = slots.order("camp/wall", "TileDefinition", false)
 local tiles = {}
 for _, name in ipairs(probe) do if slots.kinds[name] == "TileDefinition" then tiles[#tiles+1] = name end end
 wall:GetCDO().TileDefinitions = array({{TileDefinitions=array({wall, ghosts[tiles[1]]})}})
@@ -389,5 +389,36 @@ files[slots.path] = good
 pantry.Enabled = true
 restart()
 assert(find("Tile_Pantry") == "Tile_Pantry" and logged("the game uses Tile_Pantry again"))
+pantry.Enabled = false
+assert(slots.kinds.Tile_ModProp002 == "PlaceablePropDefinition" and slots.kinds.Tile_ModTile100 == "TileDefinition" and not slots.kinds.Tile_ModProp001)
+
+-- With the new places installed, saved buildings stay and new ones take them.
+local kept, keptWall = find("Camp Table"), find("Camp Wall")
+local loadOld = loadSlots
+loadSlots = function()
+    loadOld()
+    for name in pairs(slots.fresh) do
+        ghosts[name] = tile(slots.paths[name] .. "_C", name, {off=true, parent=slots.kinds[name], actor="None"})
+    end
+end
+local undoTable = buildings.add({mod="Late", id="Table", name="Late Table", like="Tile_Long"})
+local undoWall = buildings.add({mod="Late", id="Wall", name="Late Wall", like="Tile_Wall"})
+restart()
+local late, lateWall = assert(find("Late Table"), table.concat(printed)), assert(find("Late Wall"), table.concat(printed))
+assert(find("Camp Table") == kept and find("Camp Wall") == keptWall, "installing the new places moved a building")
+assert(late == slots.order("late/table", "PlaceablePropDefinition", true)[1] and lateWall == slots.order("late/wall", "TileDefinition", true)[1])
+assert(slots.fresh[late] and slots.fresh[lateWall] and ghosts[late]:GetCDO().BaseType == kind("PlaceableProp"))
+restart()
+assert(find("Late Table") == late and find("Late Wall") == lateWall, "a restart moved a building out of its new place")
+-- Without the mod, a placed one gets a plain form, even if no other mod adds buildings.
+undoTable(); undoWall()
+gameRecipe("Recipe_Table", true, tile(nil, "Tile_Table_1x1_01")); gameRecipe("Recipe_T_Wall", true, tile(nil, "Tile_T_F_Wall", {parent="TileDefinition", actor="SnapTile"}))
+restart()
+for _, name in ipairs({late, lateWall}) do
+    local left = ghosts[name]:GetCDO()
+    assert(left.DisplayName:ToString() == "Leftover Building" and left.bIsEnabled and not makes(ghosts[name]), table.concat(printed))
+end
+assert(ghosts[late]:GetCDO().BaseType == kind("PlaceableProp") and ghosts[lateWall]:GetCDO().BaseType == kind("SnapTile"))
+assert(slots.remembers(true) and find("Camp Table") == kept)
 stop()
 print, io.open = realPrint, realOpen

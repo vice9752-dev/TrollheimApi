@@ -55,7 +55,7 @@ rope.attach(name, main);
 
 ## Limits, saves and multiplayer
 
-The game crafts by recipe ID, and mods can't create new IDs. Each custom recipe takes over one of the 31 recipes that the developers marked as deprecated and switched off. All mods together share those 31.
+The game crafts by recipe ID, and mods can't create new IDs. Custom recipes first take over the 31 recipes that the developers marked as deprecated and switched off, and then the blank ones that the runtime brings. All mods together can add up to 300 recipes, or 31 if the runtime's `Content` and `Mods` folders are missing.
 
 A world save remembers which of those recipes are unlocked. The runtime picks them from `mod` and `id`, so don't rename either after release. Installing or removing other recipe mods can move a recipe to a different one. A recipe with `unlock = "ingredients"` may then need to be discovered again, or may already be known.
 

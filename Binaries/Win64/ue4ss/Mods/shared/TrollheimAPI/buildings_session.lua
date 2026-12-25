@@ -1,4 +1,4 @@
--- Rewrites unused game buildings into the ones mods added. recipes_session calls this before it adds recipes.
+-- Turns new places and unused game buildings into the ones mods added. recipes_session calls this before it adds recipes.
 local core = require("TrollheimAPI.core")
 local parts = require("TrollheimAPI.asset_parts")
 local models = require("TrollheimAPI.asset_models")
@@ -18,6 +18,8 @@ local actors = {
     PlaceablePropDefinition={PlaceableProp=true, SmartObjectPropBase=true, Workbench=true},
     TileDefinition={SnapTile=true}
 }
+-- What a new place shows once its mod is gone.
+local leftovers = {PlaceablePropDefinition="Tile_Table_1x1_01", TileDefinition="Tile_T_F_Wall"}
 local partKinds = {[parts.look]=true, SmartObjectDefinitionFragment=true, InventoryFragment_Upgrades=true}
 
 local function check(building, game)
@@ -90,7 +92,7 @@ return function(api, game, manager, report)
     local list, claimed, placed = api.buildings.list(), api.buildings._claimed(), {}
     -- Custom buildings own these assets, so copies must not treat them as the game's.
     for _, name in ipairs(slots.names) do game.items[name] = nil end
-    if #list == 0 then return placed end
+    if #list == 0 and not next(claimed) and not slots.remembers(true) then return placed end
     local saved, taken = slots.load(), {}
     for _, name in pairs(saved) do taken[name] = true end
 
@@ -103,7 +105,7 @@ return function(api, game, manager, report)
     -- Says why the game still needs an asset, or nil.
     local function needed(name)
         if game.active[name] then return "the game uses " .. name .. " again" end
-        if slots.kinds[name] ~= "TileDefinition" then return nil end
+        if slots.fresh[name] or slots.kinds[name] ~= "TileDefinition" then return nil end
         used = used or variants()
         return used[name] and name .. " is a variant of " .. used[name]
     end
@@ -118,7 +120,9 @@ return function(api, game, manager, report)
                 name = nil
             end
             if not name then
-                for _, other in ipairs(slots.order(entry.key)) do
+                local installed = slots.installed(api, entry.kind)
+                report("places", not installed and "the new places are missing, see docs/installation.md" or nil)
+                for _, other in ipairs(slots.order(entry.key, entry.kind, installed)) do
                     if slots.kinds[other] == entry.kind and not taken[other] and not needed(other) then name = other; break end
                 end
                 assert(name, "no unused building of this kind left, see building-slots.txt")
@@ -150,6 +154,25 @@ return function(api, game, manager, report)
                 report(entry.key, nil)
             end)
             if not ok then report(entry.key, reason) end
+        end
+    end
+    -- A new place is empty without its mod, and saves may still hold the building. Give it a plain form.
+    local used = {}
+    for _, entry in ipairs(entries) do if entry.slot then used[entry.slot] = true end end
+    for key, name in pairs(saved) do
+        if slots.fresh[name] and not used[name] then
+            local ok, reason = pcall(function()
+                local like = leftovers[slots.kinds[name]]
+                local building = {like=like, name="Leftover Building", flavor=key,
+                    description="It came from a mod that isn't running. I can remove it."}
+                local donor, kind = check(building, game)
+                local class = assert(live(api.assets.blueprintClass(slots.paths[name])), "cannot load " .. name)
+                claimed[name] = true
+                api.buildings._claim(claimed)
+                write(class:GetCDO(), building, donor, kind)
+                manager:AddLoadedAsset(class, "TrollheimAPI")
+            end)
+            report(key .. " leftover", not ok and reason or nil)
         end
     end
     return placed

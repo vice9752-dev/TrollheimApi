@@ -78,8 +78,8 @@ Each call to `api.observe()`, `api.onPlayerReady()` or `api.watchWorld()` also s
 
 ## Known limits
 
-- Custom items and buildings take over ones that the game no longer uses, because saves can't store new ones. All mods together can add up to 28 materials, tools and clothes, 5 foods, 3 pieces of furniture and 6 walls or floors. [Items](docs/custom-items.md#limits-saves-and-multiplayer)
-- Keep the three `*-slots.txt` files in `Mods/TrollheimRuntime` when you update or reinstall. They record which game item each custom item uses in your saves.
+- Custom items and buildings take over blank ones that the runtime adds to the game, because saves can't store ones made while it runs. All mods together can add about 400 materials, tools and clothes, 100 foods, 200 pieces of furniture and 100 walls or floors. [Items](docs/custom-items.md#limits-saves-and-multiplayer)
+- Keep the three `*-slots.txt` files in `Mods/TrollheimRuntime` when you update or reinstall. They record which place each custom item uses in your saves.
 - Custom foods, tools and clothes were tested in singleplayer. Materials, furniture and the multiplayer check were also tested with two players.
 - Everything was tested on game build 27576488. A game update can break it.
 

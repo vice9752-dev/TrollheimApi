@@ -47,16 +47,20 @@ for name, count in pairs(made) do assert(count == 1, name .. " needs exactly one
 
 -- Saves depend on these on every PC. If one changes, an ID or a slot list was changed.
 local first = {
-    item_slots={CampSmock="Item_FlintShard", ToadstoolHat="Item_PureWaterCharge", CampfireAxe="Item_SleepArrow"},
-    food_slots={CampSnack="Item_ForestJam"}
+    {"item", "CampSmock", "Item_Mod396", "Item_FlintShard"}, {"item", "ToadstoolHat", "Item_Mod389", "Item_PureWaterCharge"},
+    {"item", "CampfireAxe", "Item_Mod005", "Item_SleepArrow"}, {"food", "CampSnack", "Item_ModFood080", "Item_ForestJam"},
+    {"building", "RedStool", "Tile_ModProp097", "Tile_ZiplinePole"}
 }
-for module, wanted in pairs(first) do
-    local slots = require("TrollheimAPI." .. module)
-    for id, slot in pairs(wanted) do assert(slots.order("camppack/" .. id:lower())[1] == slot, id) end
-end
-local slots = require("TrollheimAPI.building_slots")
-for _, name in ipairs(slots.order("camppack/redstool")) do
-    if slots.kinds[name] == "PlaceablePropDefinition" then assert(name == "Tile_ZiplinePole"); break end
+for _, entry in ipairs(first) do
+    local slots = require("TrollheimAPI." .. entry[1] .. "_slots")
+    local kind = entry[1] == "building" and "PlaceablePropDefinition" or entry[1]
+    for at, installed in ipairs({true, false}) do
+        for _, name in ipairs(slots.order("camppack/" .. entry[2]:lower(), kind, installed)) do
+            if kind ~= "PlaceablePropDefinition" or slots.kinds[name] == kind then
+                assert(name == entry[2 + at], entry[2] .. " would take " .. name); break
+            end
+        end
+    end
 end
 ModRef.OnUnload()
 assert(#api.items.list() + #api.buildings.list() + #api.recipes.list() + #api.multiplayer.mods() == 0, "the mod left something behind")

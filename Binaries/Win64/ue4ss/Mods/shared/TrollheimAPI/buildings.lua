@@ -3,7 +3,7 @@ local json = require("TrollheimAPI.world_json")
 local modFile = require("TrollheimAPI.mod_file")
 local buildings = {}
 local storage = "TrollheimAPI/1/buildings/"
-local maxBuildings = 9
+local maxBuildings = 300
 
 -- Shared variables stay strings for their lifetime. An empty string retires a slot.
 local function put(key, value) ModRef:SetSharedVariable(storage .. key, value) end

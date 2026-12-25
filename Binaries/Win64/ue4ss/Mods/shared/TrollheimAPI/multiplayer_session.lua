@@ -5,6 +5,8 @@ local diag = require("TrollheimAPI.diagnostics")
 local schedule, cancel = diag.timers("multiplayer")
 local live = core.live
 local maxAttempts = 5
+-- Travels with the mods, so an older runtime reports it as a missing mod.
+local placesId, placesLabel = "TrollheimPlaces", "Places of custom items"
 
 local function log(message) print("[TrollheimRuntime] Multiplayer mods: " .. tostring(message) .. "\n") end
 
@@ -29,6 +31,25 @@ return function(api)
     local settled, refused = 0, nil
     local stopped = false
 
+    local function own()
+        local list, code = multiplayer.mods(), multiplayer._places()
+        if code and #list < wire.maxMods then list[#list+1] = {id=placesId, version=code, label=placesLabel} end
+        return list
+    end
+
+    -- Different mods get different places, so those only matter once the mods are the same.
+    local function differences()
+        local mods, code = {}, nil
+        for _, mod in ipairs(hostMods) do
+            if mod.id == placesId then code = mod.version else mods[#mods+1] = mod end
+        end
+        local issues, mine = multiplayer.compare(mods, multiplayer.mods()), multiplayer._places()
+        if #issues == 0 and code and code ~= mine then
+            issues[1] = {kind="version", id=placesId, label=placesLabel, host=code, mine=mine or "none"}
+        end
+        return issues
+    end
+
     local function send(controller, body)
         token = token + 1
         for _, message in ipairs(wire.messages(token, body)) do
@@ -43,7 +64,7 @@ return function(api)
             if not player or player.bIsABot then return end
             local controller = live(player:GetOwner())
             if not api.isA(controller, "/Script/Engine.PlayerController") or controller:IsLocalController() then return end
-            body = body or wire.pack(multiplayer.mods())
+            body = body or wire.pack(own())
             seen = seen or {}
             local address = controller:GetAddress()
             local guest = guests[address]
@@ -66,11 +87,10 @@ return function(api)
     local function guest()
         guests = {}
         if not hostMods then return end
-        local mine = multiplayer.mods()
-        local key = wire.pack(mine)
+        local key = wire.pack(own())
         if compared ~= key then
             compared = key
-            multiplayer._publish(multiplayer.compare(hostMods, mine))
+            multiplayer._publish(differences())
         end
         local issues, accepted = multiplayer.issues()
         if not issues then return end

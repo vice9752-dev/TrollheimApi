@@ -9,16 +9,17 @@ and all paths are full ones):
     python pack_slots.py ENGINE ModSlots.uproject OUTPUT
     python check_slots.py ENGINE GAME EMPTY_FOLDER OUTPUT
 
-Saves will refer to these names, so never rename or remove one. More can be added at the end.
+Saves refer to these names, and the runtime picks one by the length of each list (new_places.lua), so never
+rename, remove or add one. More would need lists of their own. The first few of each kind are for tools/SlotProbe.
 """
 import unreal
 
 ITEM, BUILDING, RECIPE = "/Game/Data/Item/TrollheimApi", "/Game/Data/Construction/TrollheimApi", "/Game/Data/Crafting/TrollheimApi"
-KINDS = [("Item_Mod", 100, ITEM, "/Script/VallhundGame.OL_InventoryItemDefinition"),
-         ("Item_ModFood", 40, ITEM, "/Script/Angelscript.ConsumableItemDefinition"),
-         ("Tile_ModProp", 60, BUILDING, "/Script/Angelscript.PlaceablePropDefinition"),
-         ("Tile_ModTile", 40, BUILDING, "/Script/Angelscript.TileDefinition"),
-         ("Recipe_Mod", 100, RECIPE, "/Script/Angelscript.CraftingRecipe")]
+KINDS = [("Item_Mod", 400, ITEM, "/Script/VallhundGame.OL_InventoryItemDefinition"),
+         ("Item_ModFood", 100, ITEM, "/Script/Angelscript.ConsumableItemDefinition"),
+         ("Tile_ModProp", 200, BUILDING, "/Script/Angelscript.PlaceablePropDefinition"),
+         ("Tile_ModTile", 100, BUILDING, "/Script/Angelscript.TileDefinition"),
+         ("Recipe_Mod", 300, RECIPE, "/Script/Angelscript.CraftingRecipe")]
 library, tools = unreal.EditorAssetLibrary, unreal.AssetToolsHelpers.get_asset_tools()
 made = 0
 for name, count, folder, path in KINDS:

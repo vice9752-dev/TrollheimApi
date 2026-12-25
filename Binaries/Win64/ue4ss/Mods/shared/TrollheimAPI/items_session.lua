@@ -1,4 +1,4 @@
--- Rewrites unused game items into the items mods added. recipes_session calls this before it adds
+-- Turns new places and unused game items into the items mods added. recipes_session calls this before it adds
 -- recipes, because recipes can use custom items.
 local core = require("TrollheimAPI.core")
 local live = core.live
@@ -12,10 +12,11 @@ local short = parts.short
 local dataPart, wornPart = "OL_ItemFragment_InventoryData", "InventoryFragment_Customization"
 local worldPart, visualPart = "OL_InventoryFragment_WorldSettings", "InventoryFragment_VisualRepresentation"
 -- Materials and tools share the unused items. Foods have their own.
+local missing = "the new places are missing, so the game's few unused ones are used. Install Content and Mods from the runtime's ZIP"
 local kinds = {
-    item={slots=require("TrollheimAPI.item_slots"), leftover="Item_TwinedRope",
+    item={name="item", slots=require("TrollheimAPI.item_slots"), leftover="Item_TwinedRope",
         missing="the game has no unused item left"},
-    food={slots=require("TrollheimAPI.food_slots"), leftover="Item_Blueberry_Grilled",
+    food={name="food", slots=require("TrollheimAPI.food_slots"), leftover="Item_Blueberry_Grilled",
         missing="the game has no unused food left"}
 }
 -- Copying these parts was tested in the game. Bows, instruments, stews and gliders have others.
@@ -34,7 +35,8 @@ local foodFields = {"HungerBuff", "NourishedBuff", "WarmthBuff", "ColdBuff", "Bu
     "TierAdjustment", "ConsumeDuration", "ConsumeDurationAdjustment", "UseManualConsumeDuration", "LevelMultiplier",
     "ShouldGiveDefaultConsumeAbility", "ConsumableEffects", "ConsumableGE", "CueTag"}
 
-local function unused(class, claimed, name)
+local function unused(class, claimed, name, fresh)
+    if fresh[name] then return true end
     local defaults = assert(live(class:GetCDO()), "the game item has no data")
     return claimed[name] or not defaults.bIsEnabled and defaults.DisplayName:ToString():find("^DEPRECATED") ~= nil
 end
@@ -173,8 +175,7 @@ local session = {}
 -- Tells whether saves may hold custom items, even if no mod adds any now.
 function session.remembers()
     for _, kind in pairs(kinds) do
-        local ok, saved = pcall(kind.slots.load)
-        if ok and next(saved) then return true end
+        if kind.slots.remembers() then return true end
     end
     return false
 end
@@ -215,15 +216,17 @@ function session.place(api, game, manager, report)
             local name = saved[kind][entry.key]
             if name then
                 -- A game update can bring an item back. Its saved stacks belong to the game then.
-                if not unused(assert(load(name), "cannot load " .. name), claimed, name) then
+                if not unused(assert(load(name), "cannot load " .. name), claimed, name, kind.slots.fresh) then
                     report(entry.key, "the game uses " .. name .. " again, so this item moved")
                     name = nil
                 end
             end
             if not name then
-                for _, other in ipairs(kind.slots.order(entry.key)) do
+                local installed = kind.slots.installed(api, kind.name)
+                report("places", not installed and missing or nil)
+                for _, other in ipairs(kind.slots.order(entry.key, kind.name, installed)) do
                     local class = not taken[other] and load(other)
-                    if class and unused(class, claimed, other) then name = other; break end
+                    if class and unused(class, claimed, other, kind.slots.fresh) then name = other; break end
                 end
                 assert(name, kind.missing)
                 sizes[kind][entry.key] = nil
@@ -275,7 +278,7 @@ function session.place(api, game, manager, report)
             if not used[name] then
                 local ok, reason = pcall(function()
                     local class = assert(load(name), "cannot load " .. name)
-                    if not unused(class, claimed, name) then return end
+                    if not unused(class, claimed, name, kind.slots.fresh) then return end
                     claimed[name] = true
                     api.items._claim(claimed)
                     writeLeftover(api, game, kind, key, class, sizes[kind][key])

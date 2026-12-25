@@ -185,5 +185,36 @@ rejected({inputs={Item_Leaf=1, Item_Moss=1, Item_Twig=1}}, "no game recipe has 3
 for _, value in ipairs(all) do slots[value:GetAddress()] = nil end
 loadGame(); tick(3)
 assert(custom().Item_Cloak_C, "a reloaded game lost the recipe")
+
+-- The new places are only for recipes that don't fit in the game's unused ones, and are never copied.
+for number = 1, 300 do
+    all[#all+1] = recipe(("Recipe_Mod%03d"):format(number), {inputs={}, output="Item_None", station="none", enabled=false})
+end
+local codes = {}
+api.multiplayer = {_places=function(code) codes[#codes+1] = code end}
+local held = custom().Item_Cloak_C:GetFullName()
+local undo = {}
+for i = 1, 40 do undo[i] = recipes.add(base({id="Many" .. i, output="Item_Moss"})) end
+tick(3)
+local taken, made, first = 0, 0, {}
+for _, value in ipairs(all) do
+    local name = value:GetFName():ToString()
+    if value.Enabled and value.OutPutItem == class("Item_Moss") then made = made + 1 end
+    if name:find("^Recipe_Mod") and value.Enabled then
+        taken = taken + 1; first[name] = true
+        assert(value.SourceTags == "Hand" and #value.InputItems == 1 and #value.SpecialItems == 0)
+        assert(tonumber(name:match("%d+$")) > 4, "took a place of the probe")
+    end
+end
+assert(made == 40 and taken >= 39, "a recipe found no place: " .. made .. ", " .. taken)
+assert(custom().Item_Cloak_C:GetFullName() == held, "new places moved an old recipe")
+stop(); stop = session(api); tick(3)
+for _, value in ipairs(all) do
+    local name = value:GetFName():ToString()
+    if name:find("^Recipe_Mod") then assert(value.Enabled == (first[name] == true), "a restart moved " .. name) end
+end
+assert(codes[1] and #codes[1] == 8 and codes[#codes] == codes[1], "the same places gave another code")
+undo[1](); tick(3)
+assert(codes[#codes] ~= codes[1], "other places gave the same code")
 stop()
 print = realPrint

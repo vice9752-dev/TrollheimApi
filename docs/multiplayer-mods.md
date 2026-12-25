@@ -50,6 +50,12 @@ The declaration lasts until TrollheimRuntime unloads.
 
 A guest with differences gets a short HUD notification a few seconds after their gnome appears. A new guest sees it after creating their gnome. **Settings > Mods** lists each one at the top, followed by **Stay** and **Leave**. Leave asks for a second press. Staying hides the list until something changes or the guest joins another game.
 
+### Places of custom items
+
+Saves and other players refer to a custom item, building or recipe by the [place it took](custom-items.md#limits-saves-and-multiplayer). Two PCs with the same mods normally pick the same places. They can differ if the mods were installed in another order or with an older runtime, and then a guest could see one item as another. If all mods match but the places don't, the list says **Different version: Places of custom items**.
+
+To fix it, first check that both PCs have the same runtime and the same mods, including ones that aren't declared. If the difference stays, the guest can close the game and replace their three `*-slots.txt` files in `Mods/TrollheimRuntime` with the host's. Keep a copy of the old ones, because the guest's own worlds need them.
+
 Both the host and the guest need this version of the runtime. A guest without it isn't told anything. If the host doesn't have it, the guest sees no warning because there is no list to compare.
 
 [Guide contents](../README.md)

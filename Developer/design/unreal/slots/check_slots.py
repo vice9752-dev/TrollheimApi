@@ -6,6 +6,7 @@ Reads both with Unreal's own packer into the empty folder WORK. It checks that t
 things off are where the game has them, that each blank stores nothing else, and that it is made from the
 same type. Run it after a game update, even without OUTPUT. Never commit what it extracts.
 """
+import re
 import struct
 import subprocess
 import sys
@@ -55,7 +56,7 @@ def read(path):
 
 
 # A blank's name, a game folder with that type, and the fields that must be off
-CHECKS = {"Item_Mod0": ("Item_Brick", {0, 1}), "Item_ModFood": ("Item_ForestJam", {17, 18}), "Tile_ModProp": ("Tile_BirdsNest", {23, 24}),
+CHECKS = {"Item_Mod": ("Item_Brick", {0, 1}), "Item_ModFood": ("Item_ForestJam", {17, 18}), "Tile_ModProp": ("Tile_BirdsNest", {23, 24}),
           "Tile_ModTile": ("Tile_ZiplineRope", {20, 21}), "Recipe_Mod": ("DEPRECATED_Recipe_DazzleArrow", {7})}
 theirs = {}
 for index, container in enumerate(sorted((game / "Content" / "Paks").glob("pakchunk0_s2-Windows.utoc"))):
@@ -84,7 +85,7 @@ if len(sys.argv) > 4:
     blanks = extract(paks / "TrollheimSlots.utoc", work / "blanks", "*")
     total = Counter()
     for path in blanks:
-        name = next(name for name in CHECKS if path.stem.startswith(name) or name == "Item_Mod0" and path.stem == "Item_Mod100")
+        name = re.sub(r"\d+$", "", path.stem)
         model, switches = CHECKS[name]
         parent, stored = read(path)
         if parent != kinds[model] or set(stored) != switches or not all(stored.values()):

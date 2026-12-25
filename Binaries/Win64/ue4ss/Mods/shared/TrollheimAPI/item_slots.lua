@@ -1,5 +1,5 @@
--- Saves store an item as the path of its game asset. Lua cannot add assets, so each custom item takes
--- over one that the developers switched off and renamed to "DEPRECATED".
+-- Saves store an item as the path of its game asset. Lua cannot add assets, so each custom item takes over
+-- a new place, or one that the developers switched off and renamed to "DEPRECATED".
 
 local folders = {
     Refined={"Brick", "CharredWood", "Cloth", "CoarseNettleFiber", "CuredFirTwig", "FineNettleFiber",
@@ -22,4 +22,5 @@ for folder, list in pairs(folders) do
 end
 table.sort(names)
 
-return require("TrollheimAPI.slot_file")("item-slots.txt", names, paths)
+return require("TrollheimAPI.slot_file")("item-slots.txt", names, paths,
+    {item=require("TrollheimAPI.new_places").items})

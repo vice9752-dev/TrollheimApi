@@ -198,6 +198,31 @@ withdrawMine()
 multiplayer.declare({id="Trail", version="2.0.0", label="Trail Markers"})
 tick(); assert(multiplayer.issues() == nil, "matching mods still warned")
 
+-- With the same mods, other places for custom items count as a difference. The host sends its code.
+local function hosted(code)
+    local own = world
+    multiplayer._places(code)
+    world = object(16, {GameState=gameState(17, true, {player(20, controller(30, true, true)), player(23, controller(33, false, true))})})
+    local at = #sent
+    tick(); assert(#sent == at + 1)
+    world = own
+    return sent[#sent]
+end
+local list = hosted("0000beef")
+assert(wire.unpack(wire.receiver()(list))[2].id == "TrollheimPlaces")
+multiplayer._places("0000beef"); deliver(localController, list); tick()
+assert(multiplayer.issues() == nil, "the same places caused a warning")
+multiplayer._places("0000cafe"); tick()
+found = multiplayer.issues()
+assert(#found == 1 and multiplayer.describe(found[1]) == "Different version: Places of custom items (host 0000beef, yours 0000cafe)")
+withdrawMine = multiplayer.declare({id="Other", version="1"}); tick()
+found = multiplayer.issues()
+assert(#found == 1 and found[1].id == "Other", "different mods also reported their places")
+withdrawMine(); list = hosted(false)
+deliver(localController, list); multiplayer._places("0000cafe"); tick()
+assert(multiplayer.issues() == nil, "a host without custom items caused a warning")
+multiplayer._places(false)
+
 local left
 function localController:ClientReturnToMainMenuWithTextReason(text) left = text end
 assert(multiplayer.leave() and left:find("mismatch", 1, true))
