@@ -57,7 +57,7 @@ For an unknown part of the game, write a small probe mod first, as in `tools/*Pr
 - UE4SS 4.0.0 with Lua 5.4.
 - `Developer/reference.json` describes game build 27233514. The Verified results above come from build 27576488. After a game update, follow [maintaining-the-kit.md](docs/maintaining-the-kit.md).
 - These are stored in saves or shared between PCs, so don't change them: the color name `ModColor_<Slot>_<mod>_<id>`, how `recipes_session.lua` sorts recipes and hashes `mod/id` to choose a slot, and the names and order in `item_slots.lua` and `building_slots.lua`.
-- `item-slots.txt` and `building-slots.txt` in the game's `Mods/TrollheimRuntime` record which asset each custom item and building uses. Never delete or overwrite them when installing.
+- `item-slots.txt`, `food-slots.txt` and `building-slots.txt` in the game's `Mods/TrollheimRuntime` record which asset each custom item and building uses. Never delete or overwrite them when installing.
 - C++ mods call `TrollheimAddColorV1`, `TrollheimAddItemV1`, `TrollheimAddBuildingV1` and `TrollheimAddRecipeV1`. For an incompatible change, add a `V2` and keep `V1`.
 
 ## How the runtime is laid out
