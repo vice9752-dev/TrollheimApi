@@ -41,6 +41,23 @@ local function hang(body, mesh)
     return part
 end
 
+-- The gnome in the inventory has lights of its own. They only reach what is on their channel, so without
+-- this the model is black there. The game can change the gnome's channels later.
+local function light(entry, wearer, body)
+    local on = {false, false, false}
+    local function read(mesh)
+        if not live(mesh) then return end
+        local channels = mesh.LightingChannels
+        for i = 1, 3 do on[i] = on[i] or channels["bChannel" .. i - 1] == true end
+    end
+    read(body)
+    wearer.GeneratedCustomizationMeshes:ForEach(function(_, value) read(value:get()) end)
+    local key = ("%s %s %s"):format(on[1], on[2], on[3])
+    if entry.light == key then return end
+    entry.part:SetLightingChannels(on[1], on[2], on[3])
+    entry.light = key
+end
+
 local function dress(entry, wearer)
     local body = live(wearer.MainCustomizationMesh)
     local hat = body and worn(wearer)
@@ -49,8 +66,9 @@ local function dress(entry, wearer)
         part:K2_DestroyComponent(part)
         part = nil
     end
-    if hat and not part then part = hang(body, hat.mesh) end
+    if hat and not part then part, entry.light = hang(body, hat.mesh), nil end
     entry.part, entry.hat = part, hat
+    if part then light(entry, wearer, body) end
 end
 
 local function watch()

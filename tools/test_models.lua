@@ -166,17 +166,25 @@ local function gnome(name)
         function part:SetStaticMesh(mesh) part.mesh = mesh end
         function part:K2_AttachToComponent(_, socket) assert(socket:ToString() == "headSocket"); hung[#hung+1] = part end
         function part:K2_DestroyComponent() part.gone = true end
+        part.lit = 0
+        function part:SetLightingChannels(...)
+            assert(select("#", ...) == 3)
+            part.light, part.lit = table.concat({(...) and "0" or "", select(2, ...) and "1" or "", select(3, ...) and "2" or ""}), part.lit + 1
+        end
         return part
     end
-    local body = object(nil, "Body", {GetOwner=function() return actor end})
-    local wearer = object(nil, name, {MainCustomizationMesh=body, FinalCustomizationDescriptor={CustomizationSlots={ForEach=function(_, fn)
+    local function channels() return {bChannel0=true, bChannel1=false, bChannel2=false} end
+    local body = object(nil, "Body", {GetOwner=function() return actor end, LightingChannels=channels()})
+    local beard = object(nil, "Beard", {LightingChannels=channels()})
+    local wearer = object(nil, name, {MainCustomizationMesh=body, GeneratedCustomizationMeshes=setmetatable({beard=beard,
+        ForEach=function(_, fn) fn(1, {get=function() return beard end}) end}, {__len=function() return 1 end}), FinalCustomizationDescriptor={CustomizationSlots={ForEach=function(_, fn)
         for tag, shape in pairs(slots) do fn(1, {get=function() return {SlotTag=tagged(tag), SlotMesh=FName(shape)} end}) end
     end}}})
     -- Returns the model on the head.
     local function shown()
         local found
-        for _, part in ipairs(hung) do if not part.gone then assert(not found, "two hats"); found = part.mesh end end
-        return found
+        for _, part in ipairs(hung) do if not part.gone then assert(not found, "two hats"); found = part end end
+        return found and found.mesh, found
     end
     return wearer, slots, shown
 end
@@ -196,6 +204,17 @@ slots["Customization.Slot.Torso"] = "ModShape_Hat_CampClothes_Hat"; tick()
 assert(not shown(), "a hat on the wrong slot")
 slots["Customization.Slot.Hat"] = "ModShape_Hat_CampClothes_Hat"; tick(); tick()
 assert(shown() == model.mesh, table.concat(printed))
+-- The hat takes the gnome's light, also when the game changes it later, and is only told about changes.
+local _, part = shown()
+assert(part.light == "0" and part.lit == 1)
+wearer.GeneratedCustomizationMeshes.beard.LightingChannels = {bChannel0=false, bChannel1=true, bChannel2=false}
+wearer.MainCustomizationMesh.LightingChannels = {bChannel0=false, bChannel1=true, bChannel2=false}
+tick(); tick()
+assert(part.light == "1" and part.lit == 2, "the hat stays dark in the inventory")
+slots["Customization.Slot.Hat"] = nil; tick()
+slots["Customization.Slot.Hat"] = "ModShape_Hat_CampClothes_Hat"; tick()
+_, part = shown()
+assert(part.light == "1" and part.lit == 1, "a new hat forgot the light")
 slots["Customization.Slot.Hat"] = "Cap"; tick()
 assert(not shown(), "kept the model under another hat")
 local other = {mesh=object(nil, "OtherMesh")}
